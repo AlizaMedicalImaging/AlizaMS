@@ -417,6 +417,7 @@ set(MDCM_DICT_SRCS
 
 set(MDCM_DSED_SRCS
   "mdcm/Source/DataStructureAndEncodingDefinition/mdcmByteValue.cxx"
+  "mdcm/Source/DataStructureAndEncodingDefinition/mdcmParseDepthGuard.cxx"
   "mdcm/Source/DataStructureAndEncodingDefinition/mdcmDataElement.cxx"
   "mdcm/Source/DataStructureAndEncodingDefinition/mdcmDataSet.cxx"
   "mdcm/Source/DataStructureAndEncodingDefinition/mdcmExplicitDataElement.cxx"

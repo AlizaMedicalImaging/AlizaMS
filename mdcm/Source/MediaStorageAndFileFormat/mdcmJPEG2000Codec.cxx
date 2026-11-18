@@ -33,7 +33,11 @@
 #include "mdcm_openjpeg.h"
 
 #define MDCM_JPEG2000_USE_RDBUF
+
 //#define MDCM_JPEG2000_VERBOSE
+
+// S. https://github.com/malaterre/GDCM/pull/240 (modified)
+#define MDCM_JPEG2000_FIX_HEAP_OUT_OF_BOUNDS
 
 #define J2K_CFMT 0
 #define JP2_CFMT 1
@@ -241,8 +245,16 @@ bool parsej2k_imp(const char * const stream, const size_t file_size, bool * loss
       if (!r || l < 2)
         break;
       lenmarker = static_cast<size_t>(l) - 2;
+#ifdef MDCM_JPEG2000_FIX_HEAP_OUT_OF_BOUNDS
+      if (lenmarker > cur_size)
+        break;
+#endif
       if (marker == COD)
       {
+#ifdef MDCM_JPEG2000_FIX_HEAP_OUT_OF_BOUNDS
+        if (cur_size < 10)
+          break;
+#endif
         const uint8_t MCTransformation = *(cur + 4);
         if (MCTransformation == 0x0)
         {
@@ -309,9 +321,16 @@ bool parsejp2_imp(const char * const stream, const size_t file_size, bool * loss
       {
         len64 = file_size - start + 8;
       }
-      assert(len64 >= 8);
+#ifdef MDCM_JPEG2000_FIX_HEAP_OUT_OF_BOUNDS
+      if (len64 < 8)
+        break;
+#endif
       return parsej2k_imp(cur, len64 - 8, lossless, mct);
     }
+#ifdef MDCM_JPEG2000_FIX_HEAP_OUT_OF_BOUNDS
+    if (len64 < 8 || (len64 - 8) > cur_size)
+      break;
+#endif
     const size_t lenmarker = len64 - 8;
     cur += lenmarker;
   }
@@ -397,7 +416,7 @@ opj_stream_t * OPJ_CALLCONV
 /*
  * Divide an integer by a power of 2 and round upwards.
  *
- * a divided by 2^b
+ * 'a' divided by 2^b
  */
 int int_ceildivpow2(int a, int b)
 {
@@ -526,8 +545,7 @@ rawtoimage_fill2(const T *     inputbuffer,
       }
     }
   }
-#if 1
-  // BitsAllocated 24 is allowed by DICOM, currently not supported, may be later.
+  // BitsAllocated 24 is allowed by DICOM, currently not supported, maybe later.
   else if ((bitsallocated == 32 /* || bitsallocated == 24 */) && (bitsstored <= bitsallocated) && (bitsstored <= 31))
   {
     const uint32_t pmask = static_cast<uint32_t>(0xffffffffULL >> (bitsallocated - bitsstored));
@@ -620,8 +638,7 @@ rawtoimage_fill2(const T *     inputbuffer,
     }
   }
 /*
-  // BitsAllocated 40 is allowed by DICOM, currently not supported and
-  // OpenJPEG can currently work with max. prec. 31.
+  // BitsAllocated 40 is allowed by DICOM, currently not supported.
   else if (bitsallocated == 40 && bitsstored <= 31)
   {
     const uint64_t pmask = static_cast<uint64_t>(0xffffffffffffffffULL >> (bitsallocated - bitsstored));
@@ -714,7 +731,6 @@ rawtoimage_fill2(const T *     inputbuffer,
     }
   }
 */
-#endif
 }
 
 template <typename T>
@@ -760,13 +776,13 @@ rawtoimage(const char *        inputbuffer,
            int                 highbit,
            int                 sign,
            int                 quality,
-           int                 pc)
+           int                 pc,
+           bool                ybr_full)
 {
   (void)quality;
   (void)fragment_size;
-  int                  w, h;
   int                  numcomps;
-  OPJ_COLOR_SPACE      color_space;
+  OPJ_COLOR_SPACE      color_space; // Raw J2K codestreams do not carry a color space header box!
   opj_image_cmptparm_t cmptparm[3]; // maximum of 3 components
   opj_image_t *        image = nullptr;
   const void * vinputbuffer = static_cast<const void*>(inputbuffer);
@@ -778,8 +794,12 @@ rawtoimage(const char *        inputbuffer,
   else if (sample_pixel == 3)
   {
     numcomps = 3;
-    color_space = CLRSPC_SRGB;
-    // Does OpenJPEG support CLRSPC_SYCC?
+    // Raw J2K codestreams will have OPJ_CLRSPC_UNSPECIFIED!
+    if (ybr_full)
+      // YBR_FULL input (4:4:4 -> no chroma subsampling, 'dx' and 'dy' will be checked below)
+      color_space = CLRSPC_SYCC;
+    else
+      color_space = CLRSPC_SRGB;
   }
   else
   {
@@ -794,25 +814,22 @@ rawtoimage(const char *        inputbuffer,
   // eg. fragment_size == 63532 and 181 * 117 * 3 * 8 == 63531
   assert(((fragment_size + 1) / 2) * 2 ==
          ((static_cast<size_t>(image_height) * image_width * numcomps * (bitsallocated / 8) + 1) / 2) * 2);
-  int subsampling_dx = parameters->subsampling_dx;
-  int subsampling_dy = parameters->subsampling_dy;
-  // FIXME
-  w = image_width;
-  h = image_height;
-  // Initialize image components
+  const int subsampling_dx = parameters->subsampling_dx;
+  const int subsampling_dy = parameters->subsampling_dy;
+  if (sample_pixel == 3 && !(subsampling_dx == 1 && subsampling_dy == 1))
+  {
+    // For 4:2:2 (YBR_FULL_422) : dx = 2, dy = 1, w = ceil(image_width / 2)
+    // For 4:2:0 : dx = 2, dy = 2, w = ceil(image_width / 2), h = ceil(image_height / 2)
+    mdcmAlwaysWarnMacro("Only RGB and YBR_FULL (4:4:4, no subsampling) are supported");
+  }
+  const int w = image_width;
+  const int h = image_height;
   memset(&cmptparm[0], 0, 3 * sizeof(opj_image_cmptparm_t));
+  // Allow compression of 32 BitsAllocated images, prec 1-31 is supported with OpenJPEG 2.5.2
+  const int prec_tmp = (bitsallocated == 32) ? bitsstored : bitsallocated;
   for (int i = 0; i < numcomps; ++i)
   {
-    // Allow compression of 32 BitsAllocated images,
-    // prec 1-31 is supported with OpenJPEG 2.5.2
-    if (bitsallocated == 32)
-    {
-      cmptparm[i].prec = bitsstored;
-    }
-    else
-    {
-      cmptparm[i].prec = bitsallocated;
-    }
+    cmptparm[i].prec = prec_tmp;
 #if ((OPJ_VERSION_MAJOR == 2 && OPJ_VERSION_MINOR <= 3) || OPJ_VERSION_MAJOR < 2)
     cmptparm[i].bpp = bitsallocated;
 #endif
@@ -822,16 +839,13 @@ rawtoimage(const char *        inputbuffer,
     cmptparm[i].w = w;
     cmptparm[i].h = h;
   }
-  // Create the image
   image = opj_image_create(numcomps, &cmptparm[0], color_space);
   if (!image)
     return nullptr;
-  // Set image offset and reference grid
   image->x0 = parameters->image_offset_x0;
   image->y0 = parameters->image_offset_y0;
   image->x1 = parameters->image_offset_x0 + (w - 1) * subsampling_dx + 1;
   image->y1 = parameters->image_offset_y0 + (h - 1) * subsampling_dy + 1;
-  // Set image data
   if (bitsallocated <= 8)
   {
     if (sign)
@@ -895,7 +909,7 @@ rawtoimage(const char *        inputbuffer,
           static_cast<const uint32_t *>(vinputbuffer), w, h, numcomps, image, pc, bitsallocated, bitsstored, highbit, sign);
       }
     }
-    else // This code should be unreachable now, may be later for BitAllocated 24.
+    else // This code should be unreachable now, maybe later for BitAllocated 24.
     {
       if (sign)
       {
@@ -1238,7 +1252,7 @@ JPEG2000Codec::Decode2(const DataElement & in, char * out_buffer, size_t len)
   }
   else if (NumberOfDimensions == 3)
   {
-    /* I cannot figure out how to use openjpeg to support multiframes
+    /* MM: I cannot figure out how to use openjpeg to support multiframes
      * as encoded in DICOM
      * MM: Hack. If we are lucky enough the number of encapsulated fragments actually match
      * the number of Z frames.
@@ -1313,12 +1327,10 @@ JPEG2000Codec::Decode2(const DataElement & in, char * out_buffer, size_t len)
   return false;
 }
 
-// Compress into JPEG2000
 bool
 JPEG2000Codec::Code(const DataElement & in, DataElement & out)
 {
   out = in;
-  // Create a Sequence Of Fragments
   SmartPointer<SequenceOfFragments> sq = new SequenceOfFragments;
   const unsigned int *              dims = this->GetDimensions();
   const int                         image_width = dims[0];
@@ -1341,7 +1353,7 @@ JPEG2000Codec::Code(const DataElement & in, DataElement & out)
     if (!b)
       return false;
     Fragment frag;
-    assert(cbyteCompressed <= rgbyteCompressed.size()); // default alloc would be bogus
+    assert(cbyteCompressed <= rgbyteCompressed.size()); // MM: default alloc would be bogus
     frag.SetByteValue(rgbyteCompressed.data(), static_cast<uint32_t>(cbyteCompressed));
     sq->AddFragment(frag);
   }
@@ -1430,6 +1442,14 @@ JPEG2000Codec::SetReversible(bool b)
     Internals->coder_param.irreversible = 1;
 }
 
+bool
+JPEG2000Codec::GetReversible() const
+{
+  if (Internals->coder_param.irreversible == 0)
+    return true;
+  return false;
+}
+
 /*
 "The JPEG 2000 bit stream specifies whether or not a reversible or
 irreversible multi-component (color) transformation [ISO 15444-1 Annex G],
@@ -1469,19 +1489,21 @@ JPEG2000Codec::SetMCT(bool mct)
 }
 
 bool
-JPEG2000Codec::GetReversible() const
-{
-  if (Internals->coder_param.irreversible == 0)
-    return true;
-  return false;
-}
-
-bool
 JPEG2000Codec::GetMCT() const
 {
   if (Internals->coder_param.tcp_mct == 1)
     return true;
   return false;
+}
+
+void JPEG2000Codec::SetYbrFull(bool t)
+{
+  ybr_full = t;
+}
+
+bool JPEG2000Codec::GetYbrFull() const
+{
+  return ybr_full;
 }
 
 bool
@@ -1569,7 +1591,7 @@ JPEG2000Codec::DecodeByStreamsCommon(char * dummy_buffer, size_t buf_size)
   opj_image_t *     image = nullptr;
   unsigned char *   src = reinterpret_cast<unsigned char *>(dummy_buffer);
   size_t file_length = buf_size;
-  // OpenJPEG is very picky when there is a trailing 00 at the end of the JPC,
+  // MM: OpenJPEG is very picky when there is a trailing 00 at the end of the JPC,
   // so we need to make sure to remove it.
   // See for example: DX_J2K_0Padding.dcm, D_CLUNIE_CT1_J2KR.dcm
   // Marker 0xffd9 EOI End of Image (JPEG 2000 EOC End of codestream).
@@ -1586,7 +1608,6 @@ JPEG2000Codec::DecodeByStreamsCommon(char * dummy_buffer, size_t buf_size)
   {
     return std::make_pair<char *, size_t>(nullptr, 0);
   }
-  // Set decoding parameters to default values
   opj_set_default_decoder_parameters(&parameters);
   if ((file_length >= 12) && (memcmp(src, JP2_RFC3745_MAGIC, 12) == 0)
 #if 0
@@ -1615,7 +1636,6 @@ JPEG2000Codec::DecodeByStreamsCommon(char * dummy_buffer, size_t buf_size)
     parameters.decod_format = J2K_CFMT;
   }
   parameters.cod_format = PGX_DFMT;
-  // Get a decoder handle
   switch (parameters.decod_format)
   {
     case J2K_CFMT:
@@ -1639,7 +1659,7 @@ JPEG2000Codec::DecodeByStreamsCommon(char * dummy_buffer, size_t buf_size)
   fsrc->mem = fsrc->cur = reinterpret_cast<char *>(src);
   fsrc->len = file_length;
   OPJ_UINT32 * s[2];
-  // The following hack is used for the file: DX_J2K_0Padding.dcm,
+  // MM: The following hack is used for the file: DX_J2K_0Padding.dcm,
   // see the function j2k_read_sot in openjpeg (line: 5946)
   // to deal with zero length Psot.
   //
@@ -1649,7 +1669,6 @@ JPEG2000Codec::DecodeByStreamsCommon(char * dummy_buffer, size_t buf_size)
   s[1] = nullptr;
   opj_set_error_handler(dinfo, mdcm_error_callback, s);
   cio = opj_stream_create_memory_stream(fsrc, OPJ_J2K_STREAM_CHUNK_SIZE, true);
-  // Setup the decoder decoding parameters using user parameters
   OPJ_BOOL bResult;
   bResult = opj_setup_decoder(dinfo, &parameters);
   if (!bResult)
@@ -1664,11 +1683,12 @@ JPEG2000Codec::DecodeByStreamsCommon(char * dummy_buffer, size_t buf_size)
   {
     opj_destroy_codec(dinfo);
     opj_stream_destroy(cio);
+    opj_image_destroy(image);
     mdcmErrorMacro("opj_setup_decoder failure");
     return std::make_pair<char *, size_t>(nullptr, 0);
   }
 #if 0
-  // Optional if you want decode the entire image
+  // MM: Optional if you want decode the entire image
   opj_set_decode_area(dinfo,
                       image,
                       (OPJ_INT32)parameters.DA_x0,
@@ -1681,6 +1701,7 @@ JPEG2000Codec::DecodeByStreamsCommon(char * dummy_buffer, size_t buf_size)
   {
     opj_destroy_codec(dinfo);
     opj_stream_destroy(cio);
+    opj_image_destroy(image);
     return std::make_pair<char *, size_t>(nullptr, 0);
   }
   bResult = bResult && (image != nullptr);
@@ -1689,6 +1710,7 @@ JPEG2000Codec::DecodeByStreamsCommon(char * dummy_buffer, size_t buf_size)
   {
     opj_destroy_codec(dinfo);
     opj_stream_destroy(cio);
+    opj_image_destroy(image);
     return std::make_pair<char *, size_t>(nullptr, 0);
   }
   bool reversible = false;
@@ -1737,7 +1759,6 @@ JPEG2000Codec::DecodeByStreamsCommon(char * dummy_buffer, size_t buf_size)
       std::cout << "YBR_ICT, but is reversible" << std::endl;;
   }
 #endif
-  // Close the byte stream
   opj_stream_destroy(cio);
   const size_t len =
     static_cast<size_t>(Dimensions[0]) * Dimensions[1] * (PF.GetBitsAllocated() / 8) * image->numcomps;
@@ -1770,7 +1791,6 @@ JPEG2000Codec::DecodeByStreamsCommon(char * dummy_buffer, size_t buf_size)
       return std::make_pair<char*, size_t>(nullptr, 0);
     }
     // ELSCINT1_JP2vsJ2K.dcm
-    // -> prec = 12, bpp = 0, sgnd = 0
     if (comp->sgnd != PF.GetPixelRepresentation())
     {
       PF.SetPixelRepresentation(static_cast<uint16_t>(comp->sgnd));
@@ -1899,9 +1919,6 @@ JPEG2000Codec::CodeFrameIntoBuffer(char *       outdata,
     (void)n;
 #endif
   }
-  // Compute the proper number of resolutions to use.
-  // This is mostly done for images smaller than 64 pixels
-  // along any dimension.
   unsigned int numberOfResolutions = 0;
   unsigned int tw = image_width >> 1;
   unsigned int th = image_height >> 1;
@@ -1911,13 +1928,11 @@ JPEG2000Codec::CodeFrameIntoBuffer(char *       outdata,
     tw >>= 1;
     th >>= 1;
   }
-  // Clamp the number of resolutions to 6
   if (numberOfResolutions > 6)
   {
     numberOfResolutions = 6;
   }
   parameters.numresolution = numberOfResolutions;
-  // Decode the source image
   image = rawtoimage(inputdata,
                      &parameters,
                      inputlength,
@@ -1929,20 +1944,18 @@ JPEG2000Codec::CodeFrameIntoBuffer(char *       outdata,
                      highbit,
                      sign,
                      quality,
-                     this->GetPlanarConfiguration());
+                     this->GetPlanarConfiguration(),
+                     ybr_full);
   if (!image)
   {
     free(parameters.cp_comment);
     return false;
   }
-  // Encode the destination image
   parameters.cod_format = J2K_CFMT; // J2K format output
   size_t         codestream_length;
   opj_codec_t *  cinfo = nullptr;
   opj_stream_t * cio = nullptr;
-  // Get a J2K compressor handle
   cinfo = opj_create_compress(CODEC_J2K);
-  // Setup the encoder parameters using the current image and using user parameters
   opj_setup_encoder(cinfo, &parameters, image);
   myfile   mysrc;
   myfile * fsrc = &mysrc;
@@ -1958,7 +1971,6 @@ JPEG2000Codec::CodeFrameIntoBuffer(char *       outdata,
   }
   fsrc->mem = fsrc->cur = buffer_j2k;
   fsrc->len = 0; // inputlength
-  // Open a byte stream for writing, allocate memory for all tiles
   cio = opj_stream_create_memory_stream(fsrc, OPJ_J2K_STREAM_CHUNK_SIZE, false);
   if (!cio)
   {
@@ -1966,7 +1978,6 @@ JPEG2000Codec::CodeFrameIntoBuffer(char *       outdata,
     free(parameters.cp_comment);
     return false;
   }
-  // Encode the image
   bool ok = (opj_start_compress(cinfo, image, cio) == OPJ_TRUE) ? true : false;
   ok = ok && opj_encode(cinfo, cio);
   ok = ok && opj_end_compress(cinfo, cio);
@@ -1998,12 +2009,9 @@ JPEG2000Codec::CodeFrameIntoBuffer(char *       outdata,
     memcpy(outdata, mysrc.mem, codestream_length);
   }
   delete[] buffer_j2k;
-  // Close and free the byte stream
   opj_stream_destroy(cio);
-  // Free remaining compression structures
   opj_destroy_codec(cinfo);
   complen = codestream_length;
-  // Free user parameters structure
   free(parameters.cp_comment);
 #if 1
   // TODO check, seems to be always null here
@@ -2086,6 +2094,7 @@ JPEG2000Codec::GetHeaderInfo(const char * dummy_buffer, size_t buf_size)
   {
     opj_stream_destroy(cio);
     opj_destroy_codec(dinfo);
+    opj_image_destroy(image);
     return false;
   }
   bool reversible = false;
@@ -2183,13 +2192,35 @@ JPEG2000Codec::GetHeaderInfo(const char * dummy_buffer, size_t buf_size)
     profiles. Note in particular that the JP2 file header is not sent in the JPEG
     2000 bitstream that is encapsulated in DICOM.
     */
+    //
+    // S. comment before SetMCT function.
+    //
+    // Not sure why guessing PhotometricInterpretation here could be useful,
+    // it should be taken from DICOM. FIXME remove it.
     if (mct)
-      PI = PhotometricInterpretation::YBR_RCT;
+    {
+      if (reversible)
+        PI = PhotometricInterpretation::YBR_RCT;
+      else
+        PI = PhotometricInterpretation::YBR_ICT;
+    }
     else
-      PI = PhotometricInterpretation::RGB;
+    {
+      // Can not guess YBR_FULL, it the opj_image_comp_t component dimensions (dx, dy, w, h)
+      // for YBR_FULL 4:4:4 are the exact same as those for RGB because 4:4:4 has no chroma subsampling
+      // and j2k stream has OPJ_CLRSPC_UNSPECIFIED.
+      if (image->color_space == CLRSPC_SYCC)
+        PI = PhotometricInterpretation::YBR_FULL;
+      else
+        PI = PhotometricInterpretation::RGB;
+    }
     this->PF.SetSamplesPerPixel(3);
   }
 #ifdef MDCM_JPEG2000_VERBOSE
+  /*
+  Raw J2K codestreams do not carry a color space header box. When decoding a .j2k file,
+  image->color_space will default to OPJ_CLRSPC_UNSPECIFIED.
+  */
   switch(image->color_space)
   {
   case CLRSPC_GRAY:
@@ -2201,11 +2232,93 @@ JPEG2000Codec::GetHeaderInfo(const char * dummy_buffer, size_t buf_size)
   case CLRSPC_CMYK:
     std::cout << "CLRSPC_CMYK" << std::endl;
     break;
-  case CLRSPC_EYCC:
-    std::cout << "CLRSPC_EYCC" << std::endl;
-    break;
   case CLRSPC_SYCC:
+    /*
+    Yes, OpenJPEG supports OPJ_CLRSPC_SYCC, though how it handles the
+    data depends on whether you use the core library or its command-line tools.
+    [1] (https://www.openjpeg.org/doxygen/openjpeg_8h.html)
+    
+    How OpenJPEG Handles OPJ_CLRSPC_SYCC
+    
+    - Container & Metadata Support. When reading or writing .jp2 files,
+    OpenJPEG maps OPJ_CLRSPC_SYCC directly to the JPEG 2000 standard enumerated
+    color space code 18 (sYCC) inside the file's Color Specification (colr) box.
+    [1] (https://harvardwiki.atlassian.net/wiki/spaces/DigitalImaging/pages/58757884)
+    [2] (https://www.openjpeg.org/doxygen/jp2_8h.html)
+    
+    - Core Library (libopenjp2). The core codec library decodes and encodes the raw
+    YCbCr component planes as-is without altering the color space. It preserves any
+    chroma subsampling (such as 4:2:0 or 4:2:2) in the opj_image_comp_t component
+    dimensions (dx, dy, w, h), leaving color space conversion and chroma upsampling
+    to the calling application.
+    [1] (https://www.openjpeg.org/doxygen/jp2_8h.html)
+    
+    - Command-Line Utilities (opj_decompress / opj_compress). The bundled command-line
+    tools include helper routines (such as color_sycc_to_rgb) to convert sYCC to RGB when
+    outputting to formats like PNG or BMP. You can also control this behavior using CLI flags
+    like -force-rgb or -upsample.
+    [1] (https://github.com/uclouvain/openjpeg/wiki/DocJ2KCodec)
+    
+    - Raw Codestreams (.j2k). Raw J2K codestreams do not carry a color space header box.
+    When decoding a .j2k file, image->color_space will default to OPJ_CLRSPC_UNSPECIFIED
+    unless your application explicitly sets or infers OPJ_CLRSPC_SYCC.
+    [1] (https://www.openjpeg.org/doxygen/openjpeg_8h.html)
+    
+    Important Caveat When Encoding
+    
+    - Disable MCT. If you encode an image tagged with OPJ_CLRSPC_SYCC, make sure
+    Multiple Component Transformation (parameters.tcp_mct) is set to 0.
+    MCT is designed to convert RGB into YCbCr during compression—applying it to
+    data that is already in sYCC will corrupt the colors.
+    [1] (https://gdal.org/en/stable/drivers/raster/jp2openjpeg.html)
+    [2] (https://github.com/pydicom/pylibjpeg-openjpeg/blob/main/openjpeg/utils.py)
+    */
     std::cout << "CLRSPC_SYCC" << std::endl;
+    break;
+  case CLRSPC_EYCC:
+    /*
+    Yes, OpenJPEG supports OPJ_CLRSPC_EYCC (Extended YCbCr / e-YCC), though full
+    read and write container support requires a recent version of the library.
+    It was added to the OPJ_COLOR_SPACE enum in OpenJPEG 2.1, and writing EYCC
+    color metadata into JP2 containers was added in OpenJPEG 2.5.
+    [1] (https://www.openjpeg.org/abi-check/headers_diff/openjpeg/2.0.1/2.1/diff.html)
+    [2] (https://sources.debian.org/src/openjpeg2/2.5.4-1.1/NEWS.md)
+    
+    Level of Support Across OpenJPEG
+    
+    - Enum & Header Definition. OPJ_CLRSPC_EYCC (4) has been defined in openjpeg.h
+    since version 2.1.
+    [1] (https://www.openjpeg.org/abi-check/headers_diff/openjpeg/2.0.1/2.1/diff.html)
+    
+    - JP2 Container Reading & Writing. OpenJPEG's JP2 parser maps OPJ_CLRSPC_EYCC
+    to the JPEG 2000 enumerated color space code 24 (e-YCC) in the Color Specification
+    (colr) box. In versions prior to 2.5, OpenJPEG could recognize EYCC when reading
+    JP2 files, while support for writing enumcs for EYCC and CMYK during encoding was
+    added in OpenJPEG 2.5.
+    [1] (https://www.openjpeg.org/doxygen/jp2_8h.html)
+    [2] (https://www.openjpeg.org/doxygen/jp2_8c.html)
+    [3] (https://sources.debian.org/src/openjpeg2/2.5.4-1.1/NEWS.md)
+    
+    - Core Codec Behavior (libopenjp2). Just like OPJ_CLRSPC_SYCC, the core library
+    encodes and decodes the raw e-YCC component planes without performing color space
+    conversion. Your application receives the raw luma and chroma planes and is
+    responsible for converting them to RGB.
+    [1] (https://www.openjpeg.org/doxygen/jp2_8h.html)
+    
+    - Command-Line Tools (opj_decompress). OpenJPEG's CLI utilities include a
+    dedicated conversion routine (color_eycc_to_rgb) to convert OPJ_CLRSPC_EYCC
+    images to RGB when decompressing to standard image formats like PNG, BMP, or TIFF.
+    
+    Key Difference from OPJ_CLRSPC_SYCC
+    
+    - Gamut & Conversion Math. While sYCC (OPJ_CLRSPC_SYCC) is tied to the standard
+    sRGB color gamut, e-YCC (OPJ_CLRSPC_EYCC, defined in IEC 61966-2-4 / xvYCC)
+    supports an extended gamut with wider chroma ranges. When converting
+    OPJ_CLRSPC_EYCC to RGB in your own application, you must use the extended
+    YCC-to-RGB transformation equations rather than standard BT.601 sYCC
+    formulas to avoid clipping out-of-gamut colors.
+    */
+    std::cout << "CLRSPC_EYCC" << std::endl;
     break;
   case CLRSPC_UNKNOWN:
     std::cout << "CLRSPC_UNKNOWN" << std::endl;
@@ -2219,16 +2332,12 @@ JPEG2000Codec::GetHeaderInfo(const char * dummy_buffer, size_t buf_size)
   }
 #endif
   assert(PI != PhotometricInterpretation::UNKNOWN);
-  // FIXME
   //
-  //
-  // Guessing PhotometricInterpretation by header should be reviewed.
-  //
-  // Removed guessing transfer syntax by header (unused),
-  // commented for possible future implementation.
+  // Removed guessing a transfer syntax by the header (unused),
+  // left commented for possible future implementation.
   // HT must be taken into acout too.
   /*
-  // const bool bmct = false;
+  const bool bmct = false;
   if (bmct)
   {
     if (reversible)
@@ -2238,14 +2347,9 @@ JPEG2000Codec::GetHeaderInfo(const char * dummy_buffer, size_t buf_size)
     else
     {
       //ts = TransferSyntax::JPEG2000Part2;
-      if (PI == PhotometricInterpretation::YBR_RCT)
-      {
-        PI = PhotometricInterpretation::YBR_ICT;
-      }
     }
   }
   else
-  */
   {
     if (reversible)
     {
@@ -2254,12 +2358,9 @@ JPEG2000Codec::GetHeaderInfo(const char * dummy_buffer, size_t buf_size)
     else
     {
       //ts = TransferSyntax::JPEG2000;
-      if (PI == PhotometricInterpretation::YBR_RCT)
-      {
-        PI = PhotometricInterpretation::YBR_ICT;
-      }
     }
   }
+  */
   //
   //
   //
