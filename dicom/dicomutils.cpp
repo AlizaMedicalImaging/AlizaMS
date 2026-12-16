@@ -89,6 +89,17 @@ typedef Vectormath::Scalar::Vector3 sVector3;
 typedef Vectormath::Scalar::Vector4 sVector4;
 typedef Vectormath::Scalar::Matrix4 sMatrix4;
 
+bool can_quantize_to_longlong(const double value, const double scale)
+{
+	if (!std::isfinite(value)) return false;
+	const double scaled = value * scale;
+	if (!std::isfinite(scaled)) return false;
+	const double rounded = std::round(scaled);
+	const double limit = std::ldexp(1.0, std::numeric_limits<long long>::digits); // 2^63
+	if (rounded < -limit || rounded >= limit) return false;
+	return true;
+}
+
 class TmpIPP
 {
 private:
@@ -129,7 +140,10 @@ bool read_TmpIPP(const mdcm::DataSet & ds, TmpIPP & ipp)
 	std::vector<double> r;
 	if (DicomUtils::get_ds_values(ds, mdcm::Tag(0x0020,0x0032), r))
 	{
-		if (r.size() == 3)
+		if (r.size() == 3 &&
+			can_quantize_to_longlong(r.at(0), 1000.0) &&
+			can_quantize_to_longlong(r.at(1), 1000.0) &&
+			can_quantize_to_longlong(r.at(2), 1000.0))
 		{
 			ipp.x  = r.at(0);
 			ipp.y  = r.at(1);
@@ -180,7 +194,13 @@ bool read_TmpIOP(const mdcm::DataSet & ds, TmpIOP & iop)
 	std::vector<double> r;
 	if (DicomUtils::get_ds_values(ds, mdcm::Tag(0x0020,0x0037), r))
 	{
-		if (r.size() == 6)
+		if (r.size() == 6 &&
+			can_quantize_to_longlong(r.at(0), 10000.0) &&
+			can_quantize_to_longlong(r.at(1), 10000.0) &&
+			can_quantize_to_longlong(r.at(2), 10000.0) &&
+			can_quantize_to_longlong(r.at(3), 10000.0) &&
+			can_quantize_to_longlong(r.at(4), 10000.0) &&
+			can_quantize_to_longlong(r.at(5), 10000.0))
 		{
 			iop.d1 = r.at(0);
 			iop.d2 = r.at(1);
@@ -279,33 +299,72 @@ struct IPPIOP
 	double iop0, iop1, iop2, iop3, iop4, iop5;
 };
 
+bool make_ipp_sort_key(
+	const IPPIOP & s,
+	double (&orientation_key)[6],
+	double & distance)
+{
+	constexpr double tolerance{0.0001};
+	const double position[3]{s.ipp0, s.ipp1, s.ipp2};
+	const double orientation[6]{s.iop0, s.iop1, s.iop2, s.iop3, s.iop4, s.iop5};
+	for (double value : position)
+	{
+		if (!std::isfinite(value)) return false;
+	}
+	for (double value : orientation)
+	{
+		if (!std::isfinite(value)) return false;
+	}
+	double max_orientation{};
+	for (int i = 0; i < 6; ++i)
+	{
+		orientation_key[i] = std::round(orientation[i] / tolerance);
+		if (!std::isfinite(orientation_key[i])) return false;
+		max_orientation = std::max(max_orientation, std::abs(orientation_key[i]));
+	}
+	double normalized[6]{};
+	if (max_orientation > 0.0)
+	{
+		for (int i = 0; i < 6; ++i)
+		{
+			normalized[i] = orientation_key[i] / max_orientation;
+		}
+	}
+	double normal[3]{
+		(normalized[1] * normalized[5]) - (normalized[2] * normalized[4]),
+		(normalized[2] * normalized[3]) - (normalized[0] * normalized[5]),
+		(normalized[0] * normalized[4]) - (normalized[1] * normalized[3])};
+	const double max_normal =
+		std::max({std::abs(normal[0]), std::abs(normal[1]), std::abs(normal[2])});
+	if (!std::isfinite(max_normal) || max_normal == 0.0) return false;
+	for (double & value : normal)
+	{
+		value /= max_normal;
+	}
+	distance =
+		(normal[0] * position[0]) +
+		(normal[1] * position[1]) +
+		(normal[2] * position[2]);
+	return std::isfinite(distance);
+}
+
 struct less_than_ipp
 {
 	inline bool operator() (const IPPIOP & s1, const IPPIOP & s2)
 	{
-		const double t{0.001};
-		if (!(
-			((s1.iop0 + t) > s2.iop0) && ((s1.iop0 - t) < s2.iop0) &&
-			((s1.iop1 + t) > s2.iop1) && ((s1.iop1 - t) < s2.iop1) &&
-			((s1.iop2 + t) > s2.iop2) && ((s1.iop2 - t) < s2.iop2) &&
-			((s1.iop3 + t) > s2.iop3) && ((s1.iop3 - t) < s2.iop3) &&
-			((s1.iop4 + t) > s2.iop4) && ((s1.iop4 - t) < s2.iop4) &&
-			((s1.iop5 + t) > s2.iop5) && ((s1.iop5 - t) < s2.iop5)))
-			return false;
-		double normal[3];
-		normal[0] = (s1.iop1 * s1.iop5) - (s1.iop2 * s1.iop4);
-		normal[1] = (s1.iop2 * s1.iop3) - (s1.iop0 * s1.iop5);
-		normal[2] = (s1.iop0 * s1.iop4) - (s1.iop1 * s1.iop3);
-		double dist1{};
-		double dist2{};
-		dist1 += normal[0] * s1.ipp0;
-		dist2 += normal[0] * s2.ipp0;
-		dist1 += normal[1] * s1.ipp1;
-		dist2 += normal[1] * s2.ipp1;
-		dist1 += normal[2] * s1.ipp2;
-		dist2 += normal[2] * s2.ipp2;
-		const bool r = (dist1 < dist2);
-		return r;
+		double key1[6]{};
+		double key2[6]{};
+		double distance1{};
+		double distance2{};
+		const bool valid1 = make_ipp_sort_key(s1, key1, distance1);
+		const bool valid2 = make_ipp_sort_key(s2, key2, distance2);
+		if (valid1 != valid2) return valid1;
+		if (!valid1) return false;
+		for (int i = 0; i < 6; ++i)
+		{
+			if (key1[i] != key2[i]) return key1[i] < key2[i];
+		}
+		return distance1 < distance2;
 	}
 };
 
@@ -384,92 +443,146 @@ bool sort_frames_ippiop(
 	return true;
 }
 
-struct files_less_than_ipp
+struct file_sort_item
 {
-	inline bool operator() (const QString & f1, const QString & f2)
-	{
-		const double t{0.001};
-		mdcm::Tag ipp(0x0020,0x0032);
-		mdcm::Tag iop(0x0020,0x0037);
-		std::set<mdcm::Tag> tags;
-		tags.insert(ipp);
-		tags.insert(iop);
-		mdcm::Reader reader1;
-		mdcm::Reader reader2;
-#ifdef _WIN32
-#if (defined(_MSC_VER) && defined(MDCM_WIN32_UNC))
-		reader1.SetFileName(QDir::toNativeSeparators(f1).toUtf8().constData());
-		reader2.SetFileName(QDir::toNativeSeparators(f2).toUtf8().constData());
-#else
-		reader1.SetFileName(QDir::toNativeSeparators(f1).toLocal8Bit().constData());
-		reader2.SetFileName(QDir::toNativeSeparators(f2).toLocal8Bit().constData());
-#endif
-#else
-		reader1.SetFileName(f1.toLocal8Bit().constData());
-		reader2.SetFileName(f2.toLocal8Bit().constData());
-#endif
-		if (reader1.ReadSelectedTags(tags) && reader2.ReadSelectedTags(tags))
-		{
-			const mdcm::DataSet & ds1 = reader1.GetFile().GetDataSet();
-			const mdcm::DataSet & ds2 = reader2.GetFile().GetDataSet();
-			if (!ds1.FindDataElement(ipp) || !ds2.FindDataElement(ipp))
-			{
-				return false;
-			}
-			if (!ds1.FindDataElement(iop) || !ds2.FindDataElement(iop))
-			{
-				return false;
-			}
-			mdcm::Attribute<0x0020,0x0032> ipp1;
-			ipp1.Set(ds1);
-			mdcm::Attribute<0x0020,0x0037> iop1;
-			iop1.Set(ds1);
-			mdcm::Attribute<0x0020,0x0032> ipp2;
-			ipp2.Set(ds2);
-			mdcm::Attribute<0x0020,0x0037> iop2;
-			iop2.Set(ds2);
-			if (ipp1.GetNumberOfValues() < 3 || ipp2.GetNumberOfValues() < 3)
-			{
-				return false;
-			}
-			if (iop1.GetNumberOfValues() < 6 || iop2.GetNumberOfValues() < 6)
-			{
-				return false;
-			}
-			if (!(
-				((iop1[0] + t) > iop2[0]) && ((iop1[0] - t) < iop2[0]) &&
-				((iop1[1] + t) > iop2[1]) && ((iop1[1] - t) < iop2[1]) &&
-				((iop1[2] + t) > iop2[2]) && ((iop1[2] - t) < iop2[2]) &&
-				((iop1[3] + t) > iop2[3]) && ((iop1[3] - t) < iop2[3]) &&
-				((iop1[4] + t) > iop2[4]) && ((iop1[4] - t) < iop2[4]) &&
-				((iop1[5] + t) > iop2[5]) && ((iop1[5] - t) < iop2[5])))
-			{
-				return false;
-			}
-			double normal[3];
-			normal[0] = (iop1[1] * iop1[5]) - (iop1[2] * iop1[4]);
-			normal[1] = (iop1[2] * iop1[3]) - (iop1[0] * iop1[5]);
-			normal[2] = (iop1[0] * iop1[4]) - (iop1[1] * iop1[3]);
-			double dist1{};
-			double dist2{};
-			for (int i = 0; i < 3; ++i) dist1 += normal[i] * ipp1[i];
-			for (int i = 0; i < 3; ++i) dist2 += normal[i] * ipp2[i];
-			const bool r = (dist1 < dist2);
-			return r;
-		}
-		return false;
-	}
+	QString file;
+	bool valid{};
+	double orientation_key[6]{};
+	double distance{};
 };
 
 void sort_dicom_files_ippiop(
 	const std::vector<QString> & images,
 	std::vector<QString> & images_ipp)
 {
-	for (size_t x = 0; x < images.size(); ++x)
+	constexpr double tolerance{0.0001};
+	std::vector<file_sort_item> items;
+	items.reserve(images.size());
+	mdcm::Tag ipp(0x0020,0x0032);
+	mdcm::Tag iop(0x0020,0x0037);
+	std::set<mdcm::Tag> tags;
+	tags.insert(ipp);
+	tags.insert(iop);
+	for (const QString & file : images)
 	{
-		images_ipp.push_back(images.at(x));
+		file_sort_item item{};
+		item.file = file;
+		mdcm::Reader reader;
+#ifdef _WIN32
+#if (defined(_MSC_VER) && defined(MDCM_WIN32_UNC))
+		reader.SetFileName(QDir::toNativeSeparators(file).toUtf8().constData());
+#else
+		reader.SetFileName(QDir::toNativeSeparators(file).toLocal8Bit().constData());
+#endif
+#else
+		reader.SetFileName(file.toLocal8Bit().constData());
+#endif
+		if (reader.ReadSelectedTags(tags))
+		{
+			const mdcm::DataSet & ds = reader.GetFile().GetDataSet();
+			if (ds.FindDataElement(ipp) && ds.FindDataElement(iop))
+			{
+				mdcm::Attribute<0x0020,0x0032> ipp_value;
+				mdcm::Attribute<0x0020,0x0037> iop_value;
+				ipp_value.Set(ds);
+				iop_value.Set(ds);
+				if (ipp_value.GetNumberOfValues() >= 3 &&
+					iop_value.GetNumberOfValues() >= 6)
+				{
+					double position[3]{ipp_value[0], ipp_value[1], ipp_value[2]};
+					double orientation[6]{
+						iop_value[0], iop_value[1], iop_value[2],
+						iop_value[3], iop_value[4], iop_value[5]};
+					bool finite = true;
+					for (double value : position)
+					{
+						if (!std::isfinite(value))
+						{
+							finite = false;
+							break;
+						}
+					}
+					for (double value : orientation)
+					{
+						if (!std::isfinite(value))
+						{
+							finite = false;
+							break;
+						}
+					}
+					if (finite)
+					{
+						double max_orientation{};
+						for (int i = 0; i < 6; ++i)
+						{
+							item.orientation_key[i] = std::round(orientation[i] / tolerance);
+							if (!std::isfinite(item.orientation_key[i]))
+							{
+								finite = false;
+								break;
+							}
+							max_orientation = std::max(
+								max_orientation, std::abs(item.orientation_key[i]));
+						}
+						if (finite)
+						{
+							double normalized[6]{};
+							if (max_orientation > 0.0)
+							{
+								for (int i = 0; i < 6; ++i)
+								{
+									normalized[i] = item.orientation_key[i] / max_orientation;
+								}
+							}
+							double normal[3]{
+								(normalized[1] * normalized[5]) - (normalized[2] * normalized[4]),
+								(normalized[2] * normalized[3]) - (normalized[0] * normalized[5]),
+								(normalized[0] * normalized[4]) - (normalized[1] * normalized[3])};
+							const double max_normal = std::max({
+								std::abs(normal[0]), std::abs(normal[1]), std::abs(normal[2])});
+							if (std::isfinite(max_normal) && max_normal > 0.0)
+							{
+								for (double & value : normal)
+								{
+									value /= max_normal;
+								}
+								item.distance =
+									(normal[0] * position[0]) +
+									(normal[1] * position[1]) +
+									(normal[2] * position[2]);
+								item.valid = std::isfinite(item.distance);
+							}
+						}
+					}
+				}
+			}
+		}
+		items.push_back(std::move(item));
 	}
-	std::stable_sort(images_ipp.begin(), images_ipp.end(), files_less_than_ipp());
+	std::stable_sort(items.begin(), items.end(),
+		[](const file_sort_item & a, const file_sort_item & b)
+		{
+			if (a.valid != b.valid)
+			{
+				return a.valid;
+			}
+			if (!a.valid)
+			{
+				return false;
+			}
+			for (int i = 0; i < 6; ++i)
+			{
+				if (a.orientation_key[i] != b.orientation_key[i])
+				{
+					return a.orientation_key[i] < b.orientation_key[i];
+				}
+			}
+			return a.distance < b.distance;
+		});
+	for (const file_sort_item & item : items)
+	{
+		images_ipp.push_back(item.file);
+	}
 }
 
 bool acqtime_less_than(const QString & s1, const QString & s2)
@@ -4168,7 +4281,8 @@ bool DicomUtils::read_group_sq(
 					std::vector<double> tmp1;
 					if (get_fd_values(nestedds1, tImagePositionVolume, tmp1))
 					{
-						if (tmp1.size() == 3)
+						if (tmp1.size() == 3 &&
+							std::isfinite(tmp1.at(0)) && std::isfinite(tmp1.at(1)) && std::isfinite(tmp1.at(2)))
 						{
 							fg.vol_pos_ok = true;
 							fg.vol_pos[0] = tmp1.at(0);
@@ -4193,7 +4307,9 @@ bool DicomUtils::read_group_sq(
 					std::vector<double> tmp1;
 					if (get_fd_values(nestedds1, tImageOrientationVolume, tmp1))
 					{
-						if (tmp1.size() == 6)
+						if (tmp1.size() == 6 &&
+							std::isfinite(tmp1.at(0)) && std::isfinite(tmp1.at(1)) && std::isfinite(tmp1.at(2)) &&
+							std::isfinite(tmp1.at(3)) && std::isfinite(tmp1.at(4)) && std::isfinite(tmp1.at(5)))
 						{
 							fg.vol_orient_ok = true;
 							fg.vol_orient[0] = tmp1.at(0);
@@ -4867,11 +4983,11 @@ bool DicomUtils::get_patient_position(
 	{
 		bool ok{};
 		pp[0] = list.at(0).toDouble(&ok);
-		if (!ok) return false;
+		if (!ok || !std::isfinite(pp[0])) return false;
 		pp[1] = list.at(1).toDouble(&ok);
-		if (!ok) return false;
+		if (!ok || !std::isfinite(pp[1])) return false;
 		pp[2] = list.at(2).toDouble(&ok);
-		if (!ok) return false;
+		if (!ok || !std::isfinite(pp[2])) return false;
 		return true;
 	}
 	return false;
@@ -4897,17 +5013,17 @@ bool DicomUtils::get_patient_orientation(
 	{
 		bool ok{};
 		po[0] = list.at(0).toDouble(&ok);
-		if (!ok) return false;
+		if (!ok || !std::isfinite(po[0])) return false;
 		po[1] = list.at(1).toDouble(&ok);
-		if (!ok) return false;
+		if (!ok || !std::isfinite(po[1])) return false;
 		po[2] = list.at(2).toDouble(&ok);
-		if (!ok) return false;
+		if (!ok || !std::isfinite(po[2])) return false;
 		po[3] = list.at(3).toDouble(&ok);
-		if (!ok) return false;
+		if (!ok || !std::isfinite(po[3])) return false;
 		po[4] = list.at(4).toDouble(&ok);
-		if (!ok) return false;
+		if (!ok || !std::isfinite(po[4])) return false;
 		po[5] = list.at(5).toDouble(&ok);
-		if (!ok) return false;
+		if (!ok || !std::isfinite(po[5])) return false;
 		return true;
 	}
 	return false;
