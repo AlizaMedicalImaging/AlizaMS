@@ -47,7 +47,7 @@
 #include <mdcmImageChangePlanarConfiguration.h>
 #include <mdcmImageApplyLookupTable.h>
 #include <mdcmApplySupplementalLUT.h>
-#include <mdcmImageHelper.h>
+#include <mdcmSettings.h>
 #include <mdcmOverlay.h>
 #include <mdcmSplitMosaicFilter.h>
 #include <mdcmDataElement.h>
@@ -8985,11 +8985,11 @@ QString DicomUtils::read_buffer(
 	CommonUtils::linux_print_memusage("read_buffer() begin");
 #endif
 	*ok = false;
-	mdcm::ImageHelper::SetForceRescaleInterceptSlope(true);
-	mdcm::ImageHelper::SetWorkaroundPredictorBug(pred6_bug);
-	mdcm::ImageHelper::SetWorkaroundCornellBug(cornell_bug);
-	mdcm::ImageHelper::SetCleanUnusedBits(clean_unused_bits);
-	mdcm::ImageHelper::SetFixJpegBits(fix_jpeg_prec);
+	mdcm::Settings::SetForceRescaleInterceptSlope(true);
+	mdcm::Settings::SetWorkaroundPredictorBug(pred6_bug);
+	mdcm::Settings::SetWorkaroundCornellBug(cornell_bug);
+	mdcm::Settings::SetCleanUnusedBits(clean_unused_bits);
+	mdcm::Settings::SetFixJpegBits(fix_jpeg_prec);
 	//
 	bool rescale_{};
 	unsigned long long rescaled_buffer_size{};

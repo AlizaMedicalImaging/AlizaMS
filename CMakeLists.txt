@@ -338,8 +338,8 @@ endmacro()
 #
 
 set(MDCM_MAJOR_VERSION 1)
-set(MDCM_MINOR_VERSION 6)
-set(MDCM_BUILD_VERSION 7)
+set(MDCM_MINOR_VERSION 7)
+set(MDCM_BUILD_VERSION 0)
 set(MDCM_VERSION "${MDCM_MAJOR_VERSION}.${MDCM_MINOR_VERSION}.${MDCM_BUILD_VERSION}")
 set(MDCM_API_VERSION "${MDCM_MAJOR_VERSION}.${MDCM_MINOR_VERSION}")
 
@@ -378,6 +378,7 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/mdcm/Utilities")
 
 set(MDCM_COMMON_SRCS
   "mdcm/Source/Common/mdcmVersion.cxx"
+  "mdcm/Source/Common/mdcmSettings.cxx"
   "mdcm/Source/Common/mdcmEvent.cxx"
   "mdcm/Source/Common/mdcmBase64.cxx"
   "mdcm/Source/Common/mdcmSHA1.cxx"

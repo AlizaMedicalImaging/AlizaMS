@@ -26,6 +26,7 @@
 #include "mdcmValueIO.h"
 #include "mdcmSwapper.h"
 #include "mdcmParseException.h"
+#include "mdcmSettings.h"
 #ifdef MDCM_WORDS_BIGENDIAN
 #  include "mdcmTagToVR.h"
 #endif
@@ -159,7 +160,11 @@ ImplicitDataElement::ReadValue(std::istream & is, bool readvalues)
                            "TransferSyntax=Implicit for tag: "
                            << TagField);
         }
-        catch (const mdcm::ParseDepthException &)
+        catch (const ParseDepthException &)
+        {
+          throw;
+        }
+        catch (const ParseLengthException &)
         {
           throw;
         }
@@ -222,9 +227,8 @@ ImplicitDataElement::ReadValue(std::istream & is, bool readvalues)
     ValueLengthField = 202; // 0xca
   }
 #endif
-#if 1
   // CVE-2026-3650
-  if (!ValueLengthField.IsUndefined() && readvalues)
+  if (!ValueLengthField.IsUndefined() && readvalues && Settings::GetCheckLength())
   {
     const std::streampos cur = is.tellg();
     if (cur != std::streampos(-1))
@@ -239,12 +243,10 @@ ImplicitDataElement::ReadValue(std::istream & is, bool readvalues)
           "The \"Value Length\" of tag " << TagField <<
           " is " << static_cast<double>(ValueLengthField) / (1024.0 * 1024.0) <<
           " MB and exceeds the remaining stream size; the file will be rejected.");
-        throw std::logic_error("Value Length exceeds remaining stream size for tag");
+        throw ParseLengthException();
       }
     }
   }
-#endif
-  // We have the length we should be able to read the value
   this->SetValueFieldLength(ValueLengthField, readvalues);
   bool failed;
 #ifdef MDCM_WORDS_BIGENDIAN
@@ -420,7 +422,11 @@ ImplicitDataElement::ReadValueWithLength(std::istream & is, VL & length, bool re
                               "TransferSyntax=Implicit for tag: "
                               << TagField);
         }
-        catch (const mdcm::ParseDepthException &)
+        catch (const ParseDepthException &)
+        {
+          throw;
+        }
+        catch (const ParseLengthException &)
         {
           throw;
         }

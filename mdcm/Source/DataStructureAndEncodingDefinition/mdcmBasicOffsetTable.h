@@ -24,6 +24,8 @@
 #define MDCMBASICOFFSETTABLE_H
 
 #include "mdcmFragment.h"
+#include "mdcmSettings.h"
+#include "mdcmParseException.h"
 
 namespace mdcm
 {
@@ -59,8 +61,8 @@ public:
       return is;
     }
     SmartPointer<ByteValue> bv = new ByteValue;
-#if 1
     // CVE-2026-3650
+	if (Settings::GetCheckLength())
     {
       const std::streampos cur = is.tellg();
       if (cur != std::streampos(-1))
@@ -75,11 +77,10 @@ public:
             "The \"Value Length\" of the Basic Offset Table is" <<
             static_cast<double>(ValueLengthField) / (1024.0 * 1024.0) <<
             " MB and exceeds the remaining stream size; the file will be rejected.");
-          throw std::logic_error("Basic Offset Table Value Length exceeds remaining stream size");
+          throw ParseLengthException();
         }
       }
     }
-#endif
     bv->SetLength(ValueLengthField);
     if (!bv->Read<TSwap>(is))
     {

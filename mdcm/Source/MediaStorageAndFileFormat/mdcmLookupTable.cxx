@@ -37,14 +37,23 @@
 namespace
 {
 
+const size_t MaxIndirectExpansionDepth = 256;
+const size_t MaxSegmentExpansionSteps = 1000000;
+const size_t MaxSegmentCount = 65536;
+
 template <typename EntryType>
 class Segment
 {
 public:
   virtual ~Segment() {}
   typedef std::map<const EntryType *, const Segment *> SegmentMap;
+  typedef std::set<const Segment *> ActiveSegmentSet;
   virtual bool
-  Expand(const SegmentMap & instances, std::vector<EntryType> & expanded) const = 0;
+  Expand(const SegmentMap & instances,
+         std::vector<EntryType> & expanded,
+         ActiveSegmentSet & active_segments,
+         size_t max_entries,
+         size_t & remaining_work) const = 0;
   const EntryType *
   First() const
   {
@@ -80,12 +89,23 @@ class DiscreteSegment : public Segment<EntryType>
 {
 public:
   typedef typename Segment<EntryType>::SegmentMap SegmentMap;
+  typedef typename Segment<EntryType>::ActiveSegmentSet ActiveSegmentSet;
   explicit DiscreteSegment(const EntryType * first)
     : Segment<EntryType>(first, first + 2 + *(first + 1))
   {}
   virtual bool
-  Expand(const SegmentMap &, std::vector<EntryType> & expanded) const
+  Expand(const SegmentMap &,
+         std::vector<EntryType> & expanded,
+         ActiveSegmentSet &,
+         size_t max_entries,
+         size_t & remaining_work) const
   {
+    if (remaining_work == 0)
+      return false;
+    --remaining_work;
+    const size_t count = static_cast<size_t>(*(this->first_ + 1));
+    if (expanded.size() > max_entries || count > max_entries - expanded.size())
+      return false;
     std::copy(this->first_ + 2, this->last_, std::back_inserter(expanded));
     return true;
   }
@@ -97,18 +117,29 @@ class LinearSegment : public Segment<EntryType>
 {
 public:
   typedef typename Segment<EntryType>::SegmentMap SegmentMap;
+  typedef typename Segment<EntryType>::ActiveSegmentSet ActiveSegmentSet;
   explicit LinearSegment(const EntryType * first)
     : Segment<EntryType>(first, first + 3)
   {}
   virtual bool
-  Expand(const SegmentMap &, std::vector<EntryType> & expanded) const
+  Expand(const SegmentMap &,
+         std::vector<EntryType> & expanded,
+         ActiveSegmentSet &,
+         size_t max_entries,
+         size_t & remaining_work) const
   {
+    if (remaining_work == 0)
+      return false;
+    --remaining_work;
     if (expanded.empty())
     {
       // Linear segment can't be the first segment.
       return false;
     }
     const EntryType length = *(this->first_ + 1);
+    const size_t count = static_cast<size_t>(length);
+    if (expanded.size() > max_entries || count > max_entries - expanded.size())
+      return false;
     const EntryType y0 = expanded.back();
     const EntryType y1 = *(this->first_ + 2);
     double    y01 = y1 - y0;
@@ -127,83 +158,136 @@ class IndirectSegment : public Segment<EntryType>
 {
 public:
   typedef typename Segment<EntryType>::SegmentMap SegmentMap;
+  typedef typename Segment<EntryType>::ActiveSegmentSet ActiveSegmentSet;
   explicit IndirectSegment(const EntryType * first)
     : Segment<EntryType>(first, first + 2 + 4 / sizeof(EntryType))
   {}
   virtual bool
-  Expand(const SegmentMap & instances, std::vector<EntryType> & expanded) const
+  Expand(const SegmentMap & instances,
+         std::vector<EntryType> & expanded,
+         ActiveSegmentSet & active_segments,
+         size_t max_entries,
+         size_t & remaining_work) const
   {
+    if (remaining_work == 0 || active_segments.size() >= MaxIndirectExpansionDepth)
+      return false;
+    --remaining_work;
+    if (!active_segments.insert(this).second)
+      return false;
+    struct ActiveSegmentCleanup
+    {
+      ActiveSegmentSet & active_segments_;
+      const Segment<EntryType> * segment_;
+      ~ActiveSegmentCleanup()
+      {
+        active_segments_.erase(segment_);
+      }
+    } cleanup = { active_segments, this };
     if (instances.empty())
     {
-      // Some other segments are required as references.
       return false;
     }
-    const EntryType *                   first_segment = instances.begin()->first;
-    const unsigned short *              pOffset = reinterpret_cast<const unsigned short *>(this->first_ + 2);
-    unsigned long                       offsetBytes = (*pOffset) | (static_cast<unsigned long>(*(pOffset + 1)) << 16);
-    const EntryType *                   copied_part_head = first_segment + offsetBytes / sizeof(EntryType);
+    const EntryType *      first_segment = instances.begin()->first;
+    const unsigned short * pOffset = reinterpret_cast<const unsigned short *>(this->first_ + 2);
+    unsigned long          offsetBytes = (*pOffset) | (static_cast<unsigned long>(*(pOffset + 1)) << 16);
+    if ((offsetBytes % sizeof(EntryType)) != 0)
+      return false;
+    const size_t      offsetEntries = offsetBytes / sizeof(EntryType);
+    const EntryType * last_segment = instances.rbegin()->first;
+    if (static_cast<size_t>(std::distance(first_segment, last_segment)) < offsetEntries)
+      return false;
+    const EntryType *                   copied_part_head = first_segment + offsetEntries;
     typename SegmentMap::const_iterator ppHeadSeg = instances.find(copied_part_head);
     if (ppHeadSeg == instances.cend())
-    {
-      // Referred segment not found.
       return false;
-    }
-    EntryType                           nNumCopies = *(this->first_ + 1);
+    const size_t nNumCopies = static_cast<size_t>(*(this->first_ + 1));
+    if (nNumCopies > static_cast<size_t>(std::distance(ppHeadSeg, instances.cend())))
+      return false;
     typename SegmentMap::const_iterator ppSeg = ppHeadSeg;
-    while (std::distance(ppHeadSeg, ppSeg) < nNumCopies)
+	for (size_t i = 0; i < nNumCopies; ++i, ++ppSeg)
     {
-      assert(ppSeg != instances.cend());
-      ppSeg->second->Expand(instances, expanded);
-      ++ppSeg;
+      if (!ppSeg->second->Expand(instances, expanded, active_segments, max_entries, remaining_work))
+        return false;
     }
     return true;
   }
 };
 
 template <typename EntryType>
-void
-ExpandPalette(const EntryType * raw_values, uint32_t length, std::vector<EntryType> & palette)
+bool
+ExpandPalette(const EntryType * raw_values,
+              uint32_t length,
+              std::vector<EntryType> & palette,
+              size_t max_entries)
 {
+  if (length % sizeof(EntryType) != 0)
+    return false;
   typedef std::deque<Segment<EntryType> *> SegmentList;
   SegmentList                              segments;
   const EntryType *                        raw_seg = raw_values;
-  while ((std::distance(raw_values, raw_seg) * sizeof(EntryType)) < length)
+  const EntryType * const                  raw_end = raw_values + length / sizeof(EntryType);
+  while (raw_seg < raw_end)
   {
+    if (segments.size() >= MaxSegmentCount)
+      break;
+    const size_t remaining = static_cast<size_t>(raw_end - raw_seg);
+    if (remaining < 2)
+      break;
     Segment<EntryType> * segment = nullptr;
     if (*raw_seg == 0)
     {
+      const size_t count = static_cast<size_t>(*(raw_seg + 1));
+      if (count > remaining - 2)
+        break;
       segment = new DiscreteSegment<EntryType>(raw_seg);
     }
     else if (*raw_seg == 1)
     {
+      if (remaining < 3)
+        break;
       segment = new LinearSegment<EntryType>(raw_seg);
     }
     else if (*raw_seg == 2)
     {
+      const size_t indirectLength = 2 + 4 / sizeof(EntryType);
+      if (remaining < indirectLength)
+        break;
       segment = new IndirectSegment<EntryType>(raw_seg);
-    }
-    if (segment)
-    {
-      segments.push_back(segment);
-      raw_seg = segment->Last();
     }
     else
     {
-      // Invalid opcode
       break;
     }
+    if (!segment)
+      break;
+    if (segment->Last() > raw_end || segment->Last() <= raw_seg)
+    {
+      delete segment;
+      break;
+    }
+    segments.push_back(segment);
+    raw_seg = segment->Last();
   }
   typename Segment<EntryType>::SegmentMap instances;
+  typename Segment<EntryType>::ActiveSegmentSet active_segments;
   std::transform(
     segments.begin(), segments.end(), std::inserter(instances, instances.end()), typename Segment<EntryType>::ToMap());
-  for (typename SegmentList::iterator ppSeg = segments.begin(); ppSeg != segments.end(); ++ppSeg)
+  size_t remaining_work = MaxSegmentExpansionSteps;
+  bool success = raw_seg == raw_end;
+  for (typename SegmentList::iterator ppSeg = segments.begin(); success && ppSeg != segments.end(); ++ppSeg)
   {
-    (*ppSeg)->Expand(instances, palette);
+    if (!(*ppSeg)->Expand(instances, palette, active_segments, max_entries, remaining_work))
+    {
+      success = false;
+    }
   }
+  if (!success)
+    palette.clear();
   for (typename SegmentList::iterator ppSeg = segments.begin(); ppSeg != segments.end(); ++ppSeg)
   {
     delete *ppSeg;
   }
+  return success;
 }
 
 }
@@ -318,12 +402,25 @@ LookupTable::SetLUT(LookupTableType enhanced_type, const unsigned char * array, 
     mdcmWarningMacro("Error in SetLUT (2), Length[" << type << "] is 0");
     return;
   }
-  if (!IncompleteLUT)
   {
-    if (Internal.RGB.size() != 3 * Internal.Length[type] * (BitSample / 8))
+    const size_t tmp_size = 3 * static_cast<size_t>(Internal.Length[type]) * (BitSample / 8);
+    if (!IncompleteLUT)
     {
-      mdcmWarningMacro("Error in SetLUT (3)");
-      return;
+      if (Internal.RGB.size() != tmp_size)
+      {
+        mdcmWarningMacro("Error in SetLUT (3)");
+        return;
+      }
+    }
+    else
+    {
+#if 1
+      if (tmp_size > Internal.RGB.size())
+      {
+        mdcmWarningMacro("Error in SetLUT (3a)");
+        return;
+      }
+#endif
     }
   }
   if (BitSample == 8)
@@ -427,7 +524,12 @@ LookupTable::SetSegmentedLUT(LookupTableType enhanced_type, const unsigned char 
     std::vector<uint8_t> palette;
     unsigned int         num_entries = GetLUTLength(type);
     palette.reserve(num_entries);
-    ExpandPalette<uint8_t>(array8, length, palette);
+    if (!ExpandPalette<uint8_t>(array8, length, palette, num_entries))
+    {
+      mdcmWarningMacro("Error in SetSegmentedLUT, expanded palette exceeds LUT length");
+      delete [] copy;
+      return;
+    }
     const void * vpalette = static_cast<const void*>(palette.data());
     SetLUT(enhanced_type, static_cast<const unsigned char *>(vpalette), static_cast<unsigned int>(palette.size()));
     delete [] copy;
@@ -446,7 +548,12 @@ LookupTable::SetSegmentedLUT(LookupTableType enhanced_type, const unsigned char 
     unsigned int          num_entries = GetLUTLength(type);
     palette.reserve(num_entries);
     SwapperNoOp::SwapArray(array16, length / 2);
-    ExpandPalette<uint16_t>(array16, length, palette);
+    if (!ExpandPalette<uint16_t>(array16, length, palette, num_entries))
+    {
+      mdcmWarningMacro("Error in SetSegmentedLUT, expanded palette exceeds LUT length");
+      delete [] copy;
+      return;
+    }
     const void * vpalette = static_cast<const void*>(palette.data());
     SetLUT(enhanced_type, static_cast<const unsigned char *>(vpalette), 2U * static_cast<unsigned int>(palette.size()));
     delete [] copy;

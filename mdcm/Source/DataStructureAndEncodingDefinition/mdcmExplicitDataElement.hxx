@@ -29,6 +29,7 @@
 #include "mdcmImplicitDataElement.h"
 #include "mdcmValueIO.h"
 #include "mdcmSwapper.h"
+#include "mdcmSettings.h"
 
 namespace mdcm
 {
@@ -106,7 +107,11 @@ ExplicitDataElement::ReadPreValue(std::istream & is)
       return is;
     }
   }
-  catch (const mdcm::ParseDepthException &)
+  catch (const ParseDepthException &)
+  {
+    throw;
+  }
+  catch (const ParseLengthException &)
   {
     throw;
   }
@@ -212,7 +217,11 @@ ExplicitDataElement::ReadValue(std::istream & is, bool readvalues)
           assert(0);
         }
       }
-      catch (const mdcm::ParseDepthException &)
+      catch (const ParseDepthException &)
+      {
+        throw;
+      }
+      catch (const ParseLengthException &)
       {
         throw;
       }
@@ -231,9 +240,8 @@ ExplicitDataElement::ReadValue(std::istream & is, bool readvalues)
   else
   {
     ValueField = new ByteValue;
-#if 1
     // CVE-2026-3650
-    if (readvalues)
+    if (readvalues && Settings::GetCheckLength())
     {
       const std::streampos cur = is.tellg();
       if (cur != std::streampos(-1))
@@ -248,11 +256,10 @@ ExplicitDataElement::ReadValue(std::istream & is, bool readvalues)
             "The \"Value Length\" of tag " << TagField <<
             " is " << static_cast<double>(ValueLengthField) / (1024.0 * 1024.0) <<
             " MB and exceeds the remaining stream size; the file will be rejected.");
-          throw std::logic_error("Value Length exceeds remaining stream size for tag");
+          throw ParseLengthException();
         }
       }
     }
-#endif
   }
   this->SetValueFieldLength(ValueLengthField, readvalues);
 #if defined(MDCM_SUPPORT_BROKEN_IMPLEMENTATION) && 0
@@ -281,7 +288,11 @@ ExplicitDataElement::ReadValue(std::istream & is, bool readvalues)
         bsf.ByteSwap();
       }
     }
-    catch (const mdcm::ParseDepthException &)
+    catch (const ParseDepthException &)
+    {
+      throw;
+    }
+    catch (const ParseLengthException &)
     {
       throw;
     }

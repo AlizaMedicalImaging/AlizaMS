@@ -44,7 +44,11 @@ DataSet::ReadNested(std::istream & is)
       InsertDataElement(de);
     }
   }
-  catch (const mdcm::ParseDepthException &)
+  catch (const ParseDepthException &)
+  {
+    throw;
+  }
+  catch (const ParseLengthException &)
   {
     throw;
   }
@@ -412,7 +416,11 @@ DataSet::ReadWithLength(std::istream & is, VL & length)
       }
     }
   }
-  catch (const mdcm::ParseDepthException &)
+  catch (const ParseDepthException &)
+  {
+    throw;
+  }
+  catch (const ParseLengthException &)
   {
     throw;
   }

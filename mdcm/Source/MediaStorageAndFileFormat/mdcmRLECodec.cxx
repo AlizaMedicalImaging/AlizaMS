@@ -718,7 +718,12 @@ RLECodec::DecodeByStreams(std::istream & is, std::ostream & os)
   {
     return false;
   }
-  size_t numSegments = frame.header.GetNumSegments();
+  const size_t numSegments = frame.header.GetNumSegments();
+  if (numSegments == 0)
+  {
+    mdcmWarningMacro("RLECodec: numSegments == 0");
+    return false;
+  }
   size_t length = Length;
   assert(length);
   if (!(GetPixelFormat().GetBitsAllocated() == 8  ||
@@ -768,15 +773,15 @@ RLECodec::DecodeByStreams(std::istream & is, std::ostream & os)
       std::streamoff check = frame.header.GetOffset(i) - pos;
       // check == 2 for US_DataSet/GE_US/2929J686-breaker
       // assert(check == 1 || check == 2);
-      (void)check; // warning removal
+      (void)check;
       is.seekg(frame.header.GetOffset(i) + start, std::ios::beg);
     }
-    size_t      numOutBytes = 0;
-    signed char byte;
+    size_t numOutBytes = 0;
     // MM: FIXME: ALOKA_SSD-8-MONO2-RLE-SQ.dcm I think the RLE decoder is off by
     // one, we are reading in 128001 byte, while only 128000 are present
     while (numOutBytes < length)
     {
+      signed char byte;
       is.read(reinterpret_cast<char *>(&byte), 1);
       if (!is.good())
       {

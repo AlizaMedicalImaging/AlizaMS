@@ -29,6 +29,7 @@
 #include "mdcmImplicitDataElement.h"
 #include "mdcmValueIO.h"
 #include "mdcmSwapper.h"
+#include "mdcmSettings.h"
 
 namespace mdcm
 {
@@ -91,7 +92,11 @@ VR16ExplicitDataElement::ReadPreValue(std::istream & is)
       return is;
     }
   }
-  catch (const mdcm::ParseDepthException &)
+  catch (const ParseDepthException &)
+  {
+    throw;
+  }
+  catch (const ParseLengthException &)
   {
     throw;
   }
@@ -206,7 +211,11 @@ VR16ExplicitDataElement::ReadValue(std::istream & is, bool readvalues)
           assert(0);
         }
       }
-      catch (const mdcm::ParseDepthException &)
+      catch (const ParseDepthException &)
+      {
+        throw;
+      }
+      catch (const ParseLengthException &)
       {
         throw;
       }
@@ -239,9 +248,8 @@ VR16ExplicitDataElement::ReadValue(std::istream & is, bool readvalues)
   else
   {
     ValueField = new ByteValue;
-#if 1
     // CVE-2026-3650
-    if (readvalues)
+    if (readvalues && Settings::GetCheckLength())
     {
       const std::streampos cur = is.tellg();
       if (cur != std::streampos(-1))
@@ -256,14 +264,12 @@ VR16ExplicitDataElement::ReadValue(std::istream & is, bool readvalues)
             "The \"Value Length\" of tag " << TagField <<
             " is " << static_cast<double>(ValueLengthField) / (1024.0 * 1024.0) <<
             " MB and exceeds the remaining stream size; the file will be rejected.");
-          throw std::logic_error("Value Length exceeds remaining stream size for tag");
+          throw ParseLengthException();
         }
       }
     }
-#endif
   }
-  // We have the length we should be able to read the value
-  ValueField->SetLength(ValueLengthField); // perform realloc
+  ValueField->SetLength(ValueLengthField);
 #if defined(MDCM_SUPPORT_BROKEN_IMPLEMENTATION) && 0
   // PHILIPS_Intera-16-MONO2-Uncompress.dcm
   if (TagField == Tag(0x2001, 0xe05f) || TagField == Tag(0x2001, 0xe100) || TagField == Tag(0x2005, 0xe080) ||
@@ -293,7 +299,11 @@ VR16ExplicitDataElement::ReadValue(std::istream & is, bool readvalues)
         bsf.ByteSwap();
       }
     }
-    catch (const mdcm::ParseDepthException &)
+    catch (const ParseDepthException &)
+    {
+      throw;
+    }
+    catch (const ParseLengthException &)
     {
       throw;
     }

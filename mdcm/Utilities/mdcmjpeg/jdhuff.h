@@ -71,11 +71,10 @@ EXTERN(void) jpeg_make_d_derived_tbl JPP((j_decompress_ptr cinfo, boolean isDC, 
  * necessary.
  */
 
-// Note: was IJG_INT in orig. code, jpeg-turbo uses size_t or other
-// unsigned types.
+/* Note: was IJG_INT in orig. code, jpeg-turbo uses size_t or other unsigned types */
 typedef size_t bit_buf_type; /* type of bit-extraction buffer */
 
-#define BIT_BUF_SIZE ((size_t)sizeof(bit_buf_type)*CHAR_BIT) /* size of buffer in bits */
+#define BIT_BUF_SIZE (sizeof(bit_buf_type) * CHAR_BIT) /* size of buffer in bits */
 
 typedef struct
 {                          /* Bitreading state saved across MCUs */
@@ -146,6 +145,10 @@ typedef struct
       get_buffer = (state).get_buffer;                                                                                 \
       bits_left = (state).bits_left;                                                                                   \
     }                                                                                                                  \
+    if (bits_left < (nbits))                                                                                           \
+    {                                                                                                                  \
+      action;                                                                                                          \
+    }                                                                                                                  \
   }
 
 #define GET_BITS(nbits) (((int)(get_buffer >> (bits_left -= (nbits)))) & ((1 << (nbits)) - 1))
@@ -196,6 +199,11 @@ jpeg_fill_bit_buffer
       }                                                                                                                \
     }                                                                                                                  \
     look = PEEK_BITS(HUFF_LOOKAHEAD);                                                                                  \
+    if (look < 0 || look >= (int)(sizeof(htbl->look_nbits) / sizeof(htbl->look_nbits[0])))                             \
+    {                                                                                                                  \
+      nb = 1;                                                                                                          \
+      goto slowlabel;                                                                                                  \
+    }                                                                                                                  \
     if ((nb = htbl->look_nbits[look]) != 0)                                                                            \
     {                                                                                                                  \
       DROP_BITS(nb);                                                                                                   \
@@ -240,6 +248,11 @@ jpeg_huff_decode JPP((bitread_working_state * state,
       }                                                                                                                \
     }                                                                                                                  \
     look = PEEK_BITS(HUFF_LOOKAHEAD);                                                                                  \
+    if (look < 0 || look >= (int)(sizeof(htbl->look_nbits) / sizeof(htbl->look_nbits[0])))                             \
+    {                                                                                                                  \
+      nb = 1;                                                                                                          \
+      goto slowlabel;                                                                                                  \
+    }                                                                                                                  \
     if ((nb = htbl->look_nbits[look]) != 0)                                                                            \
     {                                                                                                                  \
       DROP_BITS(nb);                                                                                                   \

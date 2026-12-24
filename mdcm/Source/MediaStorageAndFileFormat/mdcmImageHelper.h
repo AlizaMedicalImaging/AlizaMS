@@ -55,38 +55,6 @@ struct RealWorldValueMappingContent
 class MDCM_EXPORT ImageHelper
 {
 public:
-  static void
-  SetForceRescaleInterceptSlope(bool);
-  static bool
-  GetForceRescaleInterceptSlope();
-  static void
-  SetPMSRescaleInterceptSlope(bool);
-  static bool
-  GetPMSRescaleInterceptSlope();
-  static void
-  SetForcePixelSpacing(bool);
-  static bool
-  GetForcePixelSpacing();
-  static bool
-  GetCleanUnusedBits();
-  static void
-  SetCleanUnusedBits(bool);
-  static void
-  SetWorkaroundCornellBug(bool);
-  static bool
-  GetWorkaroundCornellBug();
-  static void
-  SetWorkaroundPredictorBug(bool);
-  static bool
-  GetWorkaroundPredictorBug();
-  static void
-  SetJpegPreserveYBRfull(bool);
-  static bool
-  GetJpegPreserveYBRfull();
-  static void
-  SetFixJpegBits(bool);
-  static bool
-  GetFixJpegBits();
   static std::vector<unsigned int>
   GetDimensionsValue(const File &);
   static void
@@ -131,21 +99,11 @@ public:
                                   double                            rescaleintercept = 0,
                                   double                            rescaleslope = 1);
 
-protected:
+private:
   static Tag
   GetSpacingTagFromMediaStorage(const MediaStorage &);
   static Tag
   GetZSpacingTagFromMediaStorage(const MediaStorage &);
-
-private:
-  static bool ForceRescaleInterceptSlope;
-  static bool PMSRescaleInterceptSlope;
-  static bool ForcePixelSpacing;
-  static bool CleanUnusedBits;
-  static bool WorkaroundCornellBug;
-  static bool WorkaroundPredictorBug;
-  static bool JpegPreserveYBRfull;
-  static bool FixJpegBits;
 };
 
 } // end namespace mdcm
