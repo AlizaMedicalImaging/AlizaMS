@@ -367,14 +367,12 @@ decode_mcu_DC_first(j_decompress_ptr cinfo, JBLOCKROW * MCU_data)
       }
 
       /* Convert DC difference to actual value, update last_dc_val */
-#if 1
-      // This is picked from jpeg-turbo
+      /* This is picked from jpeg-turbo */
       if ((state.last_dc_val[ci] >= 0 && s > INT_MAX - state.last_dc_val[ci]) ||
           (state.last_dc_val[ci] <  0 && s < INT_MIN - state.last_dc_val[ci]))
       {
         ERREXIT(cinfo, JERR_BAD_DCT_COEF);
       }
-#endif
       s += state.last_dc_val[ci];
       state.last_dc_val[ci] = s;
       /* Scale and output the coefficient (assumes jpeg_natural_order[0]=0) */

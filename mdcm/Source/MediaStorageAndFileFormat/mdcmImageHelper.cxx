@@ -41,20 +41,12 @@
 #include "mdcmUIDGenerator.h"
 #include "mdcmVR.h"
 #include "mdcmVM.h"
+#include "mdcmSettings.h"
 #include <cmath>
 #include <string>
 
 namespace mdcm
 {
-
-bool ImageHelper::ForceRescaleInterceptSlope = false;
-bool ImageHelper::PMSRescaleInterceptSlope = true;
-bool ImageHelper::ForcePixelSpacing = true;
-bool ImageHelper::CleanUnusedBits = false;
-bool ImageHelper::WorkaroundCornellBug = false;
-bool ImageHelper::WorkaroundPredictorBug = false;
-bool ImageHelper::JpegPreserveYBRfull = true;
-bool ImageHelper::FixJpegBits = false;
 
 static double
 SetNDigits(double x, int n)
@@ -515,102 +507,6 @@ ImageHelper::GetDirectionCosinesValue(const File & f)
   return dircos;
 }
 
-void
-ImageHelper::SetForceRescaleInterceptSlope(bool b)
-{
-  ForceRescaleInterceptSlope = b;
-}
-
-bool
-ImageHelper::GetForceRescaleInterceptSlope()
-{
-  return ForceRescaleInterceptSlope;
-}
-
-void
-ImageHelper::SetPMSRescaleInterceptSlope(bool b)
-{
-  PMSRescaleInterceptSlope = b;
-}
-
-bool
-ImageHelper::GetPMSRescaleInterceptSlope()
-{
-  return PMSRescaleInterceptSlope;
-}
-
-void
-ImageHelper::SetForcePixelSpacing(bool b)
-{
-  ForcePixelSpacing = b;
-}
-
-bool
-ImageHelper::GetForcePixelSpacing()
-{
-  return ForcePixelSpacing;
-}
-
-bool
-ImageHelper::GetCleanUnusedBits()
-{
-  return CleanUnusedBits;
-}
-
-void
-ImageHelper::SetCleanUnusedBits(bool b)
-{
-  CleanUnusedBits = b;
-}
-
-void
-ImageHelper::SetWorkaroundCornellBug(bool b)
-{
-  WorkaroundCornellBug = b;
-}
-
-bool
-ImageHelper::GetWorkaroundCornellBug()
-{
-  return WorkaroundCornellBug;
-}
-
-void
-ImageHelper::SetWorkaroundPredictorBug(bool b)
-{
-  WorkaroundPredictorBug = b;
-}
-
-bool
-ImageHelper::GetWorkaroundPredictorBug()
-{
-  return WorkaroundPredictorBug;
-}
-
-void
-ImageHelper::SetJpegPreserveYBRfull(bool b)
-{
-  JpegPreserveYBRfull = b;
-}
-
-bool
-ImageHelper::GetJpegPreserveYBRfull()
-{
-  return JpegPreserveYBRfull;
-}
-
-void
-ImageHelper::SetFixJpegBits(bool b)
-{
-  FixJpegBits = b;
-}
-
-bool
-ImageHelper::GetFixJpegBits()
-{
-  return FixJpegBits;
-}
-
 bool
 GetRescaleInterceptSlopeValueFromDataSet(const DataSet & ds, std::vector<double> & interceptslope)
 {
@@ -843,7 +739,7 @@ ImageHelper::GetRescaleInterceptSlopeValue(const File & f)
       ms == MediaStorage::PETImageStorage || ms == MediaStorage::SecondaryCaptureImageStorage ||
       ms == MediaStorage::MultiframeGrayscaleWordSecondaryCaptureImageStorage ||
       ms == MediaStorage::MultiframeGrayscaleByteSecondaryCaptureImageStorage ||
-      ForceRescaleInterceptSlope)
+      Settings::GetForceRescaleInterceptSlope())
   {
     bool b = GetRescaleInterceptSlopeValueFromDataSet(ds, interceptslope);
     if (!b)
@@ -873,7 +769,7 @@ ImageHelper::GetRescaleInterceptSlopeValue(const File & f)
       el_ri.SetFromDataElement(priv_rescaleintercept);
       Element<VR::DS, VM::VM1> el_rs = { { 1 } };
       el_rs.SetFromDataElement(priv_rescaleslope);
-      if (PMSRescaleInterceptSlope)
+      if (Settings::GetPMSRescaleInterceptSlope())
       {
         interceptslope[0] = el_ri.GetValue();
         interceptslope[1] = el_rs.GetValue();
@@ -1001,7 +897,7 @@ ImageHelper::GetZSpacingTagFromMediaStorage(const MediaStorage & ms)
       t = Tag(0xffff, 0xffff);
       break;
   }
-  if (ForcePixelSpacing && t == Tag(0xffff, 0xffff))
+  if (Settings::GetForcePixelSpacing() && t == Tag(0xffff, 0xffff))
   {
     t = Tag(0x0018, 0x0088);
   }
@@ -1072,7 +968,7 @@ ImageHelper::GetSpacingValue(const File & f)
         spacingtag_not_found = true;
       }
     }
-    if (ForcePixelSpacing && (spacingtag == Tag(0xffff, 0xffff) || spacingtag_not_found))
+    if (Settings::GetForcePixelSpacing() && (spacingtag == Tag(0xffff, 0xffff) || spacingtag_not_found))
     {
       const DataElement & de_28_30 = ds.GetDataElement(Tag(0x0028, 0x0030));
       const DataElement & de_28_34 = ds.GetDataElement(Tag(0x0028, 0x0034)); 

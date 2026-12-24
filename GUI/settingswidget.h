@@ -41,6 +41,8 @@ public:
 	bool   get_dcm_thread() const;
 	bool   get_process_multiseries() const;
 	bool   get_rwv_for_enh_pet() const;
+	bool   get_check_depth() const;
+	bool   get_check_length() const;
 	CurrentSettings get_current_settings();
 
 private:

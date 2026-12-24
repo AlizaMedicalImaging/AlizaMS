@@ -157,6 +157,8 @@ public:
 	bool   dcm_thread{};
 	bool   process_multiseries{};
 	bool   rwv_for_enh_pet{};
+	bool   check_depth{};
+	bool   check_length{};
 };
 
 class Contour

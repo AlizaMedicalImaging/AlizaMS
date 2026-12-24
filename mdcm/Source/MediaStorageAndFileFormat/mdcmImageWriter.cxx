@@ -30,6 +30,7 @@
 #include "mdcmUIDGenerator.h"
 #include "mdcmSystem.h"
 #include "mdcmImageHelper.h"
+#include "mdcmSettings.h"
 #include "mdcmLookupTable.h"
 #include "mdcmItem.h"
 #include "mdcmSequenceOfItems.h"
@@ -258,7 +259,7 @@ ImageWriter::Write()
     }
     else if (ms == MediaStorage::MRImageStorage && (pixeldata.GetIntercept() != 0 || pixeldata.GetSlope() != 1.0))
     {
-      if (!mdcm::ImageHelper::GetForceRescaleInterceptSlope())
+      if (!Settings::GetForceRescaleInterceptSlope())
       {
         std::locale::global(current_locale);
         return false;

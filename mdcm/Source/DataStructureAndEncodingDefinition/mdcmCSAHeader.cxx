@@ -27,6 +27,7 @@
 #include "mdcmDataSet.h"
 #include "mdcmExplicitDataElement.h"
 #include "mdcmSwapper.h"
+#include "mdcmSettings.h"
 
 namespace mdcm
 {
@@ -129,7 +130,7 @@ check_mapping(uint32_t syngodt, const char * vr)
   {
     ++p;
   }
-  assert(p->syngodt == syngodt); // or else need to update mapping
+  assert(p->syngodt == syngodt);
   const char * lvr = p->vr;
   int          check = strcmp(vr, lvr) == 0;
   assert(check);
@@ -164,11 +165,10 @@ CSAHeader::LoadFromDataElement(const DataElement & de)
 {
   if (de.IsEmpty())
     return false;
-
   InternalCSADataSet.clear();
   InternalDataSet.Clear();
   mdcmDebugMacro("Entering print");
-  InternalType = UNKNOWN; // Reset
+  InternalType = UNKNOWN;
   mdcm::Tag tt1(0x0029, 0x0010);
   mdcm::Tag tt2(0x0029, 0x0020);
   uint16_t  v = static_cast<uint16_t>(de.GetTag().GetElement() << 8);
@@ -186,11 +186,12 @@ CSAHeader::LoadFromDataElement(const DataElement & de)
     DataElementTag = de.GetTag();
   }
   mdcmDebugMacro("found type");
-
   const ByteValue * bv = de.GetByteValue();
-  assert(bv);
+  if (!bv)
+    return false;
   const char * p = bv->GetPointer();
-  assert(p);
+  if (!p)
+    return false;
   std::string       s(bv->GetPointer(), bv->GetLength());
   std::stringstream ss;
   ss.str(s);
@@ -201,7 +202,7 @@ CSAHeader::LoadFromDataElement(const DataElement & de)
     mdcmErrorMacro("Too short");
     return false;
   }
-  // Some silly software consider the tag to be OW, therefore they byteswap it
+  // MM: Some silly software consider the tag to be OW, therefore they byteswap it
   if (strcmp(signature, "VS01") == 0)
   {
     void * vp = const_cast<void*>(static_cast<const void*>(s.data()));
@@ -210,12 +211,12 @@ CSAHeader::LoadFromDataElement(const DataElement & de)
     ss.read(signature, 4);
   }
 #if 0
-  std::cout << signature << std::endl;
+  std::cout << "signature: " << signature << std::endl;
 #endif
   // 1. New format
   // 2. Old format
   // 3. Zero out
-  // 4. Dataset format (Explicit Little Endian), with group=0x0 elements:
+  // 4. Dataset format (Explicit Little Endian), with group 0x0 elements
   if (strcmp(signature, "SV10") != 0)
   {
     if (checkallzero(ss))
@@ -231,7 +232,7 @@ CSAHeader::LoadFromDataElement(const DataElement & de)
     }
     else if (memcmp(signature, "\0\0", 2) == 0 || memcmp(signature, "\6\0", 2) == 0)
     {
-      // Most often start with an element (0000,xxxx)
+      // MM: Most often start with an element (0000,xxxx)
       // And ends with element:
       // (ffff,ffff)  CS  10  END
       ss.seekg(0, std::ios::beg);
@@ -243,7 +244,7 @@ CSAHeader::LoadFromDataElement(const DataElement & de)
         DataSet & ds = InternalDataSet;
         while (xde.Read<ExplicitDataElement, SwapperNoOp>(ss))
         {
-          ds.InsertDataElement(xde); // Can not use Insert since Group = 0x0 (< 0x8)
+          ds.InsertDataElement(xde); // MM: Can not use Insert since Group = 0x0 (< 0x8)
         }
         assert(ss.eof());
       }
@@ -257,8 +258,7 @@ CSAHeader::LoadFromDataElement(const DataElement & de)
     else
     {
       ss.seekg(0, std::ios::beg);
-      // No magic number for this one:
-      // SIEMENS_Sonata-16-MONO2-Value_Multiplicity.dcm
+      // No magic number for this one: SIEMENS_Sonata-16-MONO2-Value_Multiplicity.dcm
       InternalType = NOMAGIC;
     }
   }
@@ -271,63 +271,93 @@ CSAHeader::LoadFromDataElement(const DataElement & de)
   }
   assert(InternalType != UNKNOWN);
   mdcmDebugMacro("Found Type: " << static_cast<int>(InternalType));
-
   uint32_t n;
   ss.read(reinterpret_cast<char *>(&n), sizeof(n));
   SwapperNoOp::SwapArray(&n, 1);
-  uint32_t unused;
-  ss.read(reinterpret_cast<char *>(&unused), sizeof(unused));
-  SwapperNoOp::SwapArray(&unused, 1);
-  if (unused != 77)
   {
-    mdcmErrorMacro("Must be a new format. Giving up");
-    return false;
+    uint32_t unused;
+    ss.read(reinterpret_cast<char *>(&unused), sizeof(unused));
+    SwapperNoOp::SwapArray(&unused, 1);
+    if (unused != 77)
+    {
+      mdcmErrorMacro("Not supported, must be a new format");
+      return false;
+    }
+    assert(unused == 77); // 'M' character
   }
-  assert(unused == 77); // 'M' character
   for (uint32_t i = 0; i < n; ++i)
   {
     CSAElement csael;
     csael.SetKey(i);
-    char name[64 + 1];
-    name[64] = 0; // secure
-    ss.read(name, 64);
-    csael.SetName(name);
-    uint32_t vm;
-    ss.read(reinterpret_cast<char *>(&vm), sizeof(vm));
-    SwapperNoOp::SwapArray(&vm, 1);
-    csael.SetVM(VM::GetVMTypeFromLength(vm, 1));
-    char vr[4];
-    ss.read(vr, 4);
-    assert(vr[2] == 0);
-    csael.SetVR(VR::GetVRTypeFromFile(vr));
-    uint32_t syngodt;
-    ss.read(reinterpret_cast<char *>(&syngodt), sizeof(syngodt));
-    SwapperNoOp::SwapArray(&syngodt, 1);
-    bool cm = check_mapping(syngodt, vr);
-    if (!cm)
     {
-      mdcmErrorMacro("SyngoDT is not handled, please submit bug report");
-      return false;
+      char name[64 + 1];
+      name[64] = 0;
+      ss.read(name, 64);
+      csael.SetName(name);
     }
-    csael.SetSyngoDT(syngodt);
+    {
+      uint32_t vm;
+      ss.read(reinterpret_cast<char *>(&vm), sizeof(vm));
+      SwapperNoOp::SwapArray(&vm, 1);
+      csael.SetVM(VM::GetVMTypeFromLength(vm, 1));
+    }
+    {
+      char vr[4];
+      ss.read(vr, 4);
+      assert(vr[2] == 0);
+      csael.SetVR(VR::GetVRTypeFromFile(vr));
+      uint32_t syngodt;
+      ss.read(reinterpret_cast<char *>(&syngodt), sizeof(syngodt));
+      SwapperNoOp::SwapArray(&syngodt, 1);
+      const bool cm = check_mapping(syngodt, vr);
+      if (!cm)
+      {
+        mdcmErrorMacro("SyngoDT is not supported");
+        return false;
+      }
+      csael.SetSyngoDT(syngodt);
+    }
     uint32_t nitems;
     ss.read(reinterpret_cast<char*>(&nitems), sizeof(nitems));
     SwapperNoOp::SwapArray(&nitems, 1);
     csael.SetNoOfItems(nitems);
-    uint32_t xx;
-    ss.read(reinterpret_cast<char*>(&xx), sizeof(xx));
-    SwapperNoOp::SwapArray(&xx, 1);
-    assert(xx == 77 || xx == 205);
+    {
+      uint32_t xx;
+      ss.read(reinterpret_cast<char*>(&xx), sizeof(xx));
+      SwapperNoOp::SwapArray(&xx, 1);
+      assert(xx == 77 || xx == 205);
+    }
     std::ostringstream os;
     for (uint32_t j = 0; j < nitems; ++j)
     {
       uint32_t item_xx[4];
       ss.read(reinterpret_cast<char*>(&item_xx), 4 * sizeof(uint32_t));
+      if (ss.gcount() != 4 * sizeof(uint32_t))
+      {
+        mdcmWarningMacro("Truncated CSA item header");
+        return false;
+      }
       SwapperNoOp::SwapArray(item_xx, 4);
       assert(item_xx[2] == 77 || item_xx[2] == 205);
-      uint32_t len = item_xx[1]; // 2nd element
+      const uint32_t len = item_xx[1]; // 2nd element
       assert(item_xx[0] == item_xx[1] && item_xx[1] == item_xx[3]);
-      if (len)
+      if (Settings::GetCheckLength())
+      {
+        const uint32_t dummy_len = (4 - len % 4) % 4;
+        const std::streamoff cur = ss.tellg();
+        ss.seekg(0, std::ios::end);
+        const std::streamoff endpos = ss.tellg();
+        ss.seekg(cur, std::ios::beg);
+        if (cur < 0 || endpos < cur ||
+            len > static_cast<uint64_t>(endpos - cur) ||
+            dummy_len > static_cast<uint64_t>(endpos - cur) - len)
+        {
+          mdcmWarningMacro("cur = " << cur << ", endpos = " << endpos
+                           << ", len = " << len << ", dummy_len = " << dummy_len);
+          return false;
+        }
+      }
+      if (len != 0)
       {
         char * val;
         try
@@ -338,10 +368,16 @@ CSAHeader::LoadFromDataElement(const DataElement & de)
         {
           return false;
         }
-        val[len] = 0; // secure
+        val[len] = 0;
         ss.read(val, len);
-        // Print the value as if it was IS/DS or LO (ASCII)
-        if (j)
+        if (ss.gcount() != static_cast<std::streamsize>(len))
+        {
+          delete[] val;
+          mdcmWarningMacro("Truncated CSA item value");
+          return false;
+        }
+        // MM: Print the value as if it was IS/DS or LO (ASCII)
+        if (j != 0)
         {
           os << '\\';
         }
@@ -349,6 +385,15 @@ CSAHeader::LoadFromDataElement(const DataElement & de)
         char     dummy[4];
         uint32_t dummy_len = (4 - len % 4) % 4;
         ss.read(dummy, dummy_len);
+        if ((Settings::GetCheckLength()))
+        {
+          if (dummy_len && ss.gcount() != static_cast<std::streamsize>(dummy_len))
+          {
+            delete[] val;
+            mdcmWarningMacro("Truncated CSA item padding");
+            return false;
+          }
+        }
         delete[] val;
       }
     }
@@ -445,11 +490,9 @@ CSAHeader::GetMrProtocol(const DataSet & ds, MrProtocol & mrProtocol)
   const DataElement & de = ds.GetDataElement(mdcm::PrivateTag(0x0029, 0x0020, "SIEMENS CSA HEADER"));
   if (!LoadFromDataElement(de))
     return false;
-
-  //  28 - 'MrProtocolVersion' VM 1, VR IS, SyngoDT 6, NoOfItems 6, Data '21710006'
   int               mrprotocolversion{};
   static const char version[] = "MrProtocolVersion";
-  // This is not an error if we do not find the version:
+  // MM: This is not an error if we do not find the version
   if (FindCSAElementByName(version))
   {
     const CSAElement & csavers = GetCSAElementByName(version);
@@ -461,16 +504,15 @@ CSAHeader::GetMrProtocol(const DataSet & ds, MrProtocol & mrProtocol)
       is >> mrprotocolversion;
     }
   }
-
-  static const char * candidates[] = { "MrProtocol", "MrPhoenixProtocol" }; // 2
+  static const char * candidates[] = { "MrProtocol", "MrPhoenixProtocol" };
   bool                found{};
   for (unsigned int i = 0; i < 2; ++i)
   {
     const char * candidate = candidates[i];
     if (FindCSAElementByName(candidate))
     {
-      // assume the correct one is the one that is not empty,
-      // ideally we should rely on the version...
+      // MM: assume the correct one is the one that is not empty,
+      // ideally we should rely on the version
       const mdcm::CSAElement & csael = GetCSAElementByName(candidate);
       if (!csael.IsEmpty())
       {

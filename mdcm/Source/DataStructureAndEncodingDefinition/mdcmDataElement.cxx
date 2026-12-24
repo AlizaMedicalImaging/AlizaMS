@@ -175,7 +175,11 @@ DataElement::GetValueAsSQ() const
       SmartPointer<SequenceOfItems> sqi = sq;
       return sqi;
     }
-    catch (const mdcm::ParseDepthException &)
+    catch (const ParseDepthException &)
+    {
+      ;
+    }
+    catch (const ParseLengthException &)
     {
       ;
     }

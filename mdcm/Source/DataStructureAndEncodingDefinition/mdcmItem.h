@@ -181,6 +181,10 @@ public:
         {
           throw;
         }
+        catch (const ParseLengthException &)
+        {
+          throw;
+        }
         catch (const ParseException &)
         {
           // MR_Philips_Intera_PrivateSequenceExplicitVR_in_SQ_2001_e05f_item_wrong_lgt_use_NOSHADOWSEQ.dcm

@@ -384,7 +384,11 @@ Reader::InternalReadCommon(const T_Caller & caller)
     {
       F->GetHeader().GetPreamble().Read(is);
     }
-    catch (const mdcm::ParseDepthException &)
+    catch (const ParseDepthException &)
+    {
+      throw;
+    }
+    catch (const ParseLengthException &)
     {
       throw;
     }
@@ -410,7 +414,11 @@ Reader::InternalReadCommon(const T_Caller & caller)
           hasmetaheader = true;
           assert(!F->GetHeader().IsEmpty());
         }
-        catch (const mdcm::ParseDepthException &)
+        catch (const ParseDepthException &)
+        {
+          throw;
+        }
+        catch (const ParseLengthException &)
         {
           throw;
         }
@@ -425,7 +433,11 @@ Reader::InternalReadCommon(const T_Caller & caller)
           {
             F->GetHeader().ReadCompat(is);
           }
-          catch (const mdcm::ParseDepthException &)
+          catch (const ParseDepthException &)
+          {
+            throw;
+          }
+          catch (const ParseLengthException &)
           {
             throw;
           }
@@ -441,7 +453,11 @@ Reader::InternalReadCommon(const T_Caller & caller)
         F->GetHeader().ReadCompat(is);
       }
     }
-    catch (const mdcm::ParseDepthException &)
+    catch (const ParseDepthException &)
+    {
+      throw;
+    }
+    catch (const ParseLengthException &)
     {
       throw;
     }
@@ -519,7 +535,11 @@ Reader::InternalReadCommon(const T_Caller & caller)
         }
       }
     }
-    catch (const mdcm::ParseDepthException &)
+    catch (const ParseDepthException &)
+    {
+      throw;
+    }
+    catch (const ParseLengthException &)
     {
       throw;
     }
@@ -606,7 +626,11 @@ Reader::InternalReadCommon(const T_Caller & caller)
             F->GetDataSet().Insert(ide);
             caller.template ReadCommon<VR16ExplicitDataElement, SwapperNoOp>(is);
           }
-          catch (const mdcm::ParseDepthException &)
+          catch (const ParseDepthException &)
+          {
+            throw;
+          }
+          catch (const ParseLengthException &)
           {
             throw;
           }
@@ -639,7 +663,11 @@ Reader::InternalReadCommon(const T_Caller & caller)
               F->GetDataSet().Clear();
               caller.template ReadCommon<ExplicitImplicitDataElement, SwapperNoOp>(is);
             }
-            catch (const mdcm::ParseDepthException &)
+            catch (const ParseDepthException &)
+            {
+              throw;
+            }
+            catch (const ParseLengthException &)
             {
               throw;
             }
@@ -649,8 +677,8 @@ Reader::InternalReadCommon(const T_Caller & caller)
               // TheralysGDCM120Bug.dcm, instead the code path goes into
               // ExplicitImplicitDataElement class instead.
               // Simply rethrow the exception for now.
-			  //
-			  // MDCM: 2026.04.21 Removed UNExplicitImplicitDataElement
+              //
+              // MDCM: 2026.04.21 Removed UNExplicitImplicitDataElement
               throw std::logic_error("Exception in Reader.cxx (1)");
             }
           }
@@ -697,9 +725,14 @@ Reader::InternalReadCommon(const T_Caller & caller)
     }
     caller.Check(success, *Stream);
   }
-  catch (const mdcm::ParseDepthException &)
+  catch (const ParseDepthException &)
   {
     mdcmAlwaysWarnMacro("ParseDepthException in Reader");
+    success = false;
+  }
+  catch (const ParseLengthException &)
+  {
+    mdcmAlwaysWarnMacro("ParseLengthException in Reader");
     success = false;
   }
   catch (...)

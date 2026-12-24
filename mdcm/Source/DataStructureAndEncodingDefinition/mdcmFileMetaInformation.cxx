@@ -73,7 +73,7 @@ FileMetaInformation::FileMetaInformation()
 void
 FileMetaInformation::SetImplementationClassUID(const char * imp)
 {
-  // TODO make sure imp is actually a valid UID
+  // UID has to be valid!
   if (imp)
   {
     ImplementationClassUID = imp;
@@ -191,7 +191,7 @@ FileMetaInformation::FillFromDataSet(const DataSet & ds)
         Insert(xde);
       }
     }
-    else // There is a value in (0002,0002), must match (0008,0016)
+    else // MM: There is a value in (0002,0002), must match (0008,0016)
     {
       if (de_8_16.IsEmpty())
       {
@@ -234,7 +234,7 @@ FileMetaInformation::FillFromDataSet(const DataSet & ds)
         throw std::logic_error("No (0x0002,0x0003) and (0x0008,0x0018) elements");
       }
     }
-    else // There is a value in (0002,0003), see if it match (0008,0018)
+    else // MM: There is a value in (0002,0003), see if it match (0008,0018)
     {
       bool         dirrecsq = ds.FindDataElement(Tag(0x0004, 0x1220)); // Directory Record Sequence
       MediaStorage ms;
@@ -285,7 +285,7 @@ FileMetaInformation::FillFromDataSet(const DataSet & ds)
     }
     else
     {
-      // Bad! Constuct from DataSetTS
+      // MM: Bad! Constuct from DataSetTS
       if (DataSetTS == TransferSyntax::TS_END)
       {
         throw std::logic_error("No TransferSyntax specified");
@@ -340,7 +340,6 @@ template <typename TSwap>
 bool
 ReadExplicitDataElement(std::istream & is, ExplicitDataElement & de)
 {
-  // Read Tag
   std::streampos start = is.tellg();
   Tag            t;
   if (!t.template Read<TSwap>(is))
@@ -351,7 +350,7 @@ ReadExplicitDataElement(std::istream & is, ExplicitDataElement & de)
   if (t.GetGroup() != 0x0002)
   {
     std::streampos currentpos = is.tellg();
-    // Old code was fseeking from the beginning of file
+    // MM: Old code was fseeking from the beginning of file
     // which seems to be quite different than fseeking in reverse from
     // the current position?
     assert((start - currentpos) <= 0);
@@ -359,14 +358,12 @@ ReadExplicitDataElement(std::istream & is, ExplicitDataElement & de)
     is.seekg((start - currentpos), std::ios::cur);
     return false;
   }
-  // Read VR
   VR vr;
   if (!vr.Read(is))
   {
     is.seekg(start, std::ios::beg);
     return false;
   }
-  // Read Value Length
   VL vl;
   if (vr & VR::VL32)
   {
@@ -378,11 +375,10 @@ ReadExplicitDataElement(std::istream & is, ExplicitDataElement & de)
   }
   else
   {
-    // Value Length is stored on 16bits only
+    // MM: Value Length is stored on 16bits only
     vl.template Read16<TSwap>(is);
   }
-  // Read the Value
-  ByteValue * bv = nullptr;
+  SmartPointer<ByteValue> bv;
   if (vr == VR::SQ)
   {
     assert(0 && "Should not happen");
@@ -397,8 +393,7 @@ ReadExplicitDataElement(std::istream & is, ExplicitDataElement & de)
   {
     bv = new ByteValue;
   }
-  // We have the length we should be able to read the value
-  bv->SetLength(vl); // perform realloc
+  bv->SetLength(vl);
   if (!bv->template Read<TSwap>(is))
   {
     assert(0 && "Should not happen");
@@ -408,7 +403,7 @@ ReadExplicitDataElement(std::istream & is, ExplicitDataElement & de)
   de.SetTag(t);
   de.SetVR(vr);
   de.SetVL(vl);
-  // TODO There should be a way to set the Value to the nullptr pointer.
+  // MM: There should be a way to set the Value to the nullptr pointer.
   de.SetValue(*bv);
   return true;
 }
@@ -419,7 +414,6 @@ ReadImplicitDataElement(std::istream & is, ImplicitDataElement & de)
 {
   // See PS 3.5, 7.1.3 Data Element Structure With Implicit VR
   std::streampos start = is.tellg();
-  // Read Tag
   Tag t;
   if (!t.template Read<TSwap>(is))
   {
@@ -432,14 +426,13 @@ ReadImplicitDataElement(std::istream & is, ImplicitDataElement & de)
     is.seekg(start, std::ios::beg);
     return false;
   }
-  // Read Value Length
   VL vl;
   if (!vl.template Read<TSwap>(is))
   {
     assert(0 && "Should not happen");
     return false;
   }
-  ByteValue * bv;
+  SmartPointer<ByteValue> bv;
   if (vl.IsUndefined())
   {
     assert(0 && "Should not happen");
@@ -449,8 +442,7 @@ ReadImplicitDataElement(std::istream & is, ImplicitDataElement & de)
   {
     bv = new ByteValue;
   }
-  // We have the length we should be able to read the value
-  bv->SetLength(vl); // perform realloc
+  bv->SetLength(vl);
   if (!bv->template Read<TSwap>(is))
   {
     assert(0 && "Should not happen");
@@ -459,7 +451,6 @@ ReadImplicitDataElement(std::istream & is, ImplicitDataElement & de)
   de.SetTag(t);
   de.SetVL(vl);
   de.SetValue(*bv);
-
   return true;
 }
 
@@ -484,8 +475,6 @@ std::istream &
 FileMetaInformation::Read(std::istream & is)
 {
   std::streampos start = is.tellg();
-  // TODO: Can now load data from std::ios::cur to std::ios::cur + metagl.GetValue()
-
   ExplicitDataElement xde;
   Tag                 gl;
   gl.Read<SwapperNoOp>(is);
@@ -513,7 +502,7 @@ FileMetaInformation::Read(std::istream & is)
   // See PS 3.5, Data Element Structure With Explicit VR
   try
   {
-    // MDCM is a hack, so let's read all possible group 2 element, until the last one
+    // MM: GDCM is a hack, so let's read all possible group 2 element, until the last one
     // and leave the group length value aside.
     while (ReadExplicitDataElement<SwapperNoOp>(is, xde))
     {
@@ -523,12 +512,11 @@ FileMetaInformation::Read(std::istream & is)
   catch (const std::exception & ex)
   {
     (void)ex;
-    // we've read a little bit too much. We are possibly in the case where an
+    // MM: we've read a little bit too much. We are possibly in the case where an
     // implicit dataelement with group 2 (technically impossible) was found
     // (first dataelement). Let's start over again, but this time use group
     // length as the sentinel for the last group 2 element:
     is.seekg(start, std::ios::beg);
-    // Group Length:
     ReadExplicitDataElement<SwapperNoOp>(is, xde);
     Attribute<0x0002, 0x0000> filemetagrouplength;
     filemetagrouplength.SetFromDataElement(xde);
@@ -540,9 +528,7 @@ FileMetaInformation::Read(std::istream & is)
       cur_len += xde.GetLength();
     }
   }
-  // Now is a good time to compute the transfer syntax:
   ComputeDataSetTransferSyntax();
-  // we are at the end of the meta file information and before the dataset
   return is;
 }
 
@@ -550,7 +536,7 @@ std::istream &
 FileMetaInformation::ReadCompat(std::istream & is)
 {
   assert(is.good());
-  // First off save position in case we fail (no File Meta Information)
+  // MM: First off save position in case we fail (no File Meta Information)
   // See PS 3.5, Data Element Structure With Explicit VR
   if (!IsEmpty())
   {
@@ -563,7 +549,7 @@ FileMetaInformation::ReadCompat(std::istream & is)
   }
   if (t.GetGroup() == 0x0002)
   {
-    // GE_DLX-8-MONO2-PrivateSyntax.dcm is in Implicit...
+    // GE_DLX-8-MONO2-PrivateSyntax.dcm is in Implicit
     return ReadCompatInternal<SwapperNoOp>(is);
   }
   else if (t.GetGroup() == 0x0008)
@@ -574,17 +560,17 @@ FileMetaInformation::ReadCompat(std::istream & is)
     VR::VRType vr = VR::GetVRType(vr_str);
     if (vr != VR::VR_END)
     {
-      // File start with a 0x0008 element but no FileMetaInfo and is Explicit
+      // MM: File start with a 0x0008 element but no FileMetaInfo and is Explicit
       DataSetTS = TransferSyntax::ExplicitVRLittleEndian;
     }
     else
     {
-      // File start with a 0x0008 element but no FileMetaInfo and is Implicit
+      // MM: File start with a 0x0008 element but no FileMetaInfo and is Implicit
       DataSetTS = TransferSyntax::ImplicitVRLittleEndian;
     }
-    is.seekg(-6, std::ios::cur); // Seek back
+    is.seekg(-6, std::ios::cur);
   }
-  else if (t.GetGroup() == 0x0800) // ACR NEMA
+  else if (t.GetGroup() == 0x0800) // MM: ACR NEMA
   {
     char vr_str[3];
     is.read(vr_str, 2);
@@ -592,17 +578,17 @@ FileMetaInformation::ReadCompat(std::istream & is)
     VR::VRType vr = VR::GetVRType(vr_str);
     if (vr != VR::VR_END)
     {
-      // File start with a 0x0008 element but no FileMetaInfo and is Explicit
+      // MM: File start with a 0x0008 element but no FileMetaInfo and is Explicit
       DataSetTS = TransferSyntax::ExplicitVRBigEndian;
     }
     else
     {
-      // File start with a 0x0008 element but no FileMetaInfo and is Implicit
+      // MM: File start with a 0x0008 element but no FileMetaInfo and is Implicit
       DataSetTS = TransferSyntax::ImplicitVRBigEndianACRNEMA;
     }
-    is.seekg(-6, std::ios::cur); // Seek back
+    is.seekg(-6, std::ios::cur);
   }
-  else if (t.GetElement() == 0x0010) // Is it a private creator?
+  else if (t.GetElement() == 0x0010) // MM: Is it a private creator?
   {
     char vr_str[3];
     is.read(vr_str, 2);
@@ -616,7 +602,7 @@ FileMetaInformation::ReadCompat(std::istream & is)
     {
       DataSetTS = TransferSyntax::ImplicitVRLittleEndian;
     }
-    is.seekg(-6, std::ios::cur); // Seek back
+    is.seekg(-6, std::ios::cur);
   }
   else
   {
@@ -631,10 +617,10 @@ FileMetaInformation::ReadCompat(std::istream & is)
     {
       throw std::logic_error("Can not read 2 bytes for VR");
     }
-    is.seekg(-6, std::ios::cur); // Seek back
+    is.seekg(-6, std::ios::cur);
     if (vr != VR::VR_END)
     {
-      // Found a VR, this is 99% likely to be safe
+      // MM: Found a VR, this is 99% likely to be safe
       if (t.GetGroup() > 0xff || t.GetElement() > 0xff)
         DataSetTS = TransferSyntax::ExplicitVRBigEndian;
       else
@@ -647,12 +633,12 @@ FileMetaInformation::ReadCompat(std::istream & is)
       ide.ReadPreValue<SwapperNoOp>(is);
       if (ide.GetTag() == null.GetTag() && ide.GetVL() == 4)
       {
-        // We are actually reading an attribute with tag (0,0)!
+        // MM: We are actually reading an attribute with tag (0,0)!
         // something like IM-0001-0066.CommandTag00.dcm was crafted
         ide.ReadValue<SwapperNoOp>(is);
-        ReadCompat(is); // this will read the next element
+        ReadCompat(is);
         assert(DataSetTS == TransferSyntax::ImplicitVRLittleEndian);
-        is.seekg(-12, std::ios::cur); // Seek back
+        is.seekg(-12, std::ios::cur);
         return is;
       }
       else
@@ -695,14 +681,14 @@ std::istream &
 FileMetaInformation::ReadCompatInternal(std::istream & is)
 {
   {
-    // Purposely don't re-use ReadVR, we can read VR_END
+    // MM: Purposely don't re-use ReadVR, we can read VR_END
     char vr_str0[2];
     is.read(vr_str0, 2);
     if (VR::IsValid(vr_str0))
     {
       MetaInformationTS = TransferSyntax::Explicit;
-      // Looks like an Explicit File Meta Information Header
-      is.seekg(-6, std::ios::cur); // Seek back
+      // MM: Looks like an Explicit File Meta Information Header
+      is.seekg(-6, std::ios::cur);
       ExplicitDataElement xde;
       while (ReadExplicitDataElement<SwapperNoOp>(is, xde))
       {
@@ -715,16 +701,15 @@ FileMetaInformation::ReadCompatInternal(std::istream & is)
         }
         Insert(xde);
       }
-      // Find out the dataset transfer syntax
       ComputeDataSetTransferSyntax();
     }
     else
     {
       MetaInformationTS = TransferSyntax::Implicit;
       mdcmWarningMacro("File Meta Information is implicit. VR will be explicitly added");
-      // Might be an implicit encoded Meta File Information header
+      // MM: Might be an implicit encoded Meta File Information header
       // GE_DLX-8-MONO2-PrivateSyntax.dcm
-      is.seekg(-6, std::ios::cur); // Seek back
+      is.seekg(-6, std::ios::cur);
       ImplicitDataElement ide;
       while (ReadImplicitDataElement<SwapperNoOp>(is, ide))
       {
@@ -737,15 +722,14 @@ FileMetaInformation::ReadCompatInternal(std::istream & is)
           mdcmWarningMacro("Unknown element found in Meta Header: " << ide.GetTag());
         }
       }
-      // Find out the dataset transfer syntax
       try
       {
         ComputeDataSetTransferSyntax();
       }
       catch (const std::logic_error &)
       {
-        // We were able to read some of the Meta Header, but failed to compute the DataSetTS
-        // technically MDCM is able to cope with any value here. Try to have a good guess.
+        // MM: We were able to read some of the Meta Header, but failed to compute the DataSetTS
+        // technically GDCM is able to cope with any value here. Try to have a good guess.
         mdcmWarningMacro("Meta Header is bogus. Guessing DataSet TS.");
         Tag t;
         if (!t.Read<SwapperNoOp>(is))
@@ -764,7 +748,7 @@ FileMetaInformation::ReadCompatInternal(std::istream & is)
         {
           DataSetTS = TransferSyntax::ImplicitVRLittleEndian;
         }
-        is.seekg(-6, std::ios::cur); // Seek back
+        is.seekg(-6, std::ios::cur);
       }
     }
   }
@@ -782,7 +766,6 @@ FileMetaInformation::ComputeDataSetTransferSyntax()
   {
     throw std::logic_error("Unknown Transfer syntax (!bv)");
   }
-  // Pad string with a \0
   ts = std::string(bv->GetPointer(), bv->GetLength());
   TransferSyntax tst(TransferSyntax::GetTSType(ts.c_str()));
   if (tst == TransferSyntax::TS_END)
@@ -805,9 +788,6 @@ FileMetaInformation::SetDataSetTransferSyntax(const TransferSyntax & ts)
 std::string
 FileMetaInformation::GetMediaStorageAsString() const
 {
-  // D 0002|0002 [UI] [Media Storage SOP Class UID]
-  // [1.2.840.10008.5.1.4.1.1.12.1]
-  // ==>       [X-Ray Angiographic Image Storage]
   const DataElement & de = GetDataElement(Tag(0x0002, 0x0002));
   if (de.IsEmpty())
   {
@@ -818,7 +798,6 @@ FileMetaInformation::GetMediaStorageAsString() const
     const ByteValue * bv = de.GetByteValue();
     if (bv && bv->GetPointer() && bv->GetLength())
     {
-      // Pad string with a \0
       ts = std::string(bv->GetPointer(), bv->GetLength());
     }
   }

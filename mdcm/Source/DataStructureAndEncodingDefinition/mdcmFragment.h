@@ -26,6 +26,7 @@
 #include "mdcmByteValue.h"
 #include "mdcmSmartPointer.h"
 #include "mdcmParseException.h"
+#include "mdcmSettings.h"
 
 namespace mdcm
 {
@@ -86,25 +87,29 @@ public:
   ReadValue(std::istream & is)
   {
     SmartPointer<ByteValue> bv = new ByteValue;
-#if 1
     // CVE-2026-3650
-    const std::streampos cur = is.tellg();
-    if (cur != std::streampos(-1))
+    if (Settings::GetCheckLength())
     {
-      is.seekg(0, std::ios::end);
-      const std::streampos end = is.tellg();
-      is.seekg(cur);
-      if (end != std::streampos(-1) && is.good() &&
-          static_cast<uint64_t>(end - cur) < static_cast<uint32_t>(ValueLengthField))
+      const std::streampos cur = is.tellg();
+      if (cur != std::streampos(-1))
       {
-        mdcmAlwaysWarnMacro(
-          "The \"Value Length\" of the fragment is " <<
-          static_cast<double>(ValueLengthField) / (1024.0 * 1024.0) <<
-          " MB and exceeds the remaining stream size; the file will be rejected.");
-        throw std::logic_error("Fragment Value Length exceeds remaining stream size");
+        is.seekg(0, std::ios::end);
+        const std::streampos end = is.tellg();
+        is.seekg(cur);
+        if (end != std::streampos(-1) && is.good() &&
+            static_cast<uint64_t>(end - cur) < static_cast<uint32_t>(ValueLengthField))
+        {
+          mdcmAlwaysWarnMacro(
+                "The \"Value Length\" of the fragment is " <<
+                static_cast<double>(ValueLengthField) / (1024.0 * 1024.0) <<
+                " MB and exceeds the remaining stream size; the file will be rejected.");
+          ValueField = bv;
+          ParseException pe;
+          pe.SetLastElement(*this);
+          throw pe;
+        }
       }
     }
-#endif
     bv->SetLength(ValueLengthField);
     if (!bv->Read<TSwap>(is))
     {

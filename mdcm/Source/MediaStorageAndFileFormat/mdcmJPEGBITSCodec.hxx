@@ -27,7 +27,7 @@
 
 #include "mdcmTrace.h"
 #include "mdcmTransferSyntax.h"
-#include "mdcmImageHelper.h"
+#include "mdcmSettings.h"
 #include <csetjmp>
 
 #if 0
@@ -360,11 +360,11 @@ JPEGBITSCodec::GetHeaderInfoAndTS(std::istream & is, TransferSyntax & ts)
   {
     jpeg_create_decompress(&cinfo);
     int workaround = 0;
-    if (ImageHelper::GetWorkaroundPredictorBug())
+    if (Settings::GetWorkaroundPredictorBug())
     {
       workaround |= WORKAROUND_PREDICTOR6OVERFLOW;
     }
-    if (ImageHelper::GetWorkaroundCornellBug())
+    if (Settings::GetWorkaroundCornellBug())
     {
       workaround |= WORKAROUND_BUGGY_CORNELL_16BIT_JPEG_ENCODER;
     }
@@ -575,9 +575,9 @@ JPEGBITSCodec::DecodeByStreams(std::istream & is, std::ostream & os)
   {
     jpeg_create_decompress(&cinfo);
     volatile int workaround = 0;
-    if (ImageHelper::GetWorkaroundPredictorBug())
+    if (Settings::GetWorkaroundPredictorBug())
       workaround = workaround | WORKAROUND_PREDICTOR6OVERFLOW;
-    if (ImageHelper::GetWorkaroundCornellBug())
+    if (Settings::GetWorkaroundCornellBug())
       workaround = workaround | WORKAROUND_BUGGY_CORNELL_16BIT_JPEG_ENCODER;
     if (workaround != 0)
       cinfo.workaround_options = workaround;
@@ -680,7 +680,7 @@ JPEGBITSCodec::DecodeByStreams(std::istream & is, std::ostream & os)
         }
         break;
       case JCS_YCbCr:
-        if (ImageHelper::GetJpegPreserveYBRfull() &&
+        if (Settings::GetJpegPreserveYBRfull() &&
             (
              (GetPhotometricInterpretation() == PhotometricInterpretation::YBR_FULL_422) ||
              (GetPhotometricInterpretation() == PhotometricInterpretation::YBR_FULL) ||

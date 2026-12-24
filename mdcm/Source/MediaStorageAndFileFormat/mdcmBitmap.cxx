@@ -28,7 +28,7 @@
 #include "mdcmJPEGLSCodec.h"
 #include "mdcmJPEG2000Codec.h"
 #include "mdcmRLECodec.h"
-#include "mdcmImageHelper.h"
+#include "mdcmSettings.h"
 #include <cstring>
 
 #define MDCM_DATA_MORE_THAN_4GB
@@ -473,7 +473,7 @@ Bitmap::TryRAWCodec(char * buffer, bool & lossyflag) const
     codec.SetPixelFormat(GetPixelFormat());
     codec.SetNeedByteSwap(GetNeedByteSwap());
     codec.SetNeedOverlayCleanup(AreOverlaysInPixelData() ||
-                                (ImageHelper::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
+                                (Settings::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
     DataElement out;
     if (!codec.DecodeBytes(bv->GetPointer(), bv->GetLength(), buffer, len))
       return false;
@@ -524,7 +524,7 @@ Bitmap::TryEncapsulatedRAWCodec(char * buffer, bool & lossyflag) const
     codec.SetPixelFormat(GetPixelFormat());
     codec.SetNeedByteSwap(GetNeedByteSwap());
     codec.SetNeedOverlayCleanup(AreOverlaysInPixelData() ||
-                                (ImageHelper::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
+                                (Settings::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
     DataElement out;
     if (!codec.Decode2(PixelData, buffer, len))
       return false;
@@ -586,7 +586,7 @@ Bitmap::TryJPEGCodec(char * buffer, bool & lossyflag) const
               mdcmAlwaysWarnMacro(
                 "JPEGCodec:: encapsulated stream precision " << cpf.GetBitsStored() <<
                 " bits, but DICOM bits stored " << pf.GetBitsStored());
-              if (ImageHelper::GetFixJpegBits())
+              if (Settings::GetFixJpegBits())
               {
                 mdcmAlwaysWarnMacro("... fixed, assumed JPEG header is correct");
                 Bitmap * i = const_cast<Bitmap *>(this);
@@ -617,7 +617,7 @@ Bitmap::TryJPEGCodec(char * buffer, bool & lossyflag) const
     codec.SetPhotometricInterpretation(GetPhotometricInterpretation());
     codec.SetPixelFormat(GetPixelFormat());
     codec.SetNeedOverlayCleanup(AreOverlaysInPixelData() ||
-                                (ImageHelper::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
+                                (Settings::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
     std::stringstream os;
     if (!codec.Decode2(PixelData, os))
     {
@@ -721,7 +721,7 @@ Bitmap::TryJPEGCodec(char * buffer, bool & lossyflag) const
               mdcmAlwaysWarnMacro(
                 "JPEGCodec: encapsulated stream reports precision " << cpf.GetBitsStored() <<
                 " bits, but DICOM bits stored " << pf.GetBitsStored());
-              if (ImageHelper::GetFixJpegBits())
+              if (Settings::GetFixJpegBits())
               {
                 mdcmAlwaysWarnMacro("... fixed, assumed JPEG header is correct");
                 Bitmap * i = const_cast<Bitmap *>(this);
@@ -756,7 +756,7 @@ Bitmap::TryJPEGCodec(char * buffer, bool & lossyflag) const
     codec.SetPhotometricInterpretation(GetPhotometricInterpretation());
     codec.SetPixelFormat(GetPixelFormat());
     codec.SetNeedOverlayCleanup(AreOverlaysInPixelData() ||
-                                (ImageHelper::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
+                                (Settings::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
     DataElement out;
     if (!codec.Decode(PixelData, out))
     {
@@ -802,7 +802,7 @@ Bitmap::TryJPEGCodec(char * buffer, bool & lossyflag) const
             mdcmWarningMacro(
               "JPEG: encapsulated stream reports precision " << cpf.GetBitsStored() <<
               " bits, but DICOM bits stored " << pf.GetBitsStored());
-            if (ImageHelper::GetFixJpegBits())
+            if (Settings::GetFixJpegBits())
             {
               mdcmAlwaysWarnMacro("... fixed, assumed JPEG header is correct");
               Bitmap * i = const_cast<Bitmap *>(this);
@@ -867,7 +867,7 @@ Bitmap::TryJPEGLSCodec(char * buffer, bool & lossyflag) const
     codec.SetPlanarConfiguration(GetPlanarConfiguration());
     codec.SetPhotometricInterpretation(GetPhotometricInterpretation());
     codec.SetNeedOverlayCleanup(AreOverlaysInPixelData() ||
-                                (ImageHelper::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
+                                (Settings::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
     codec.SetDimensions(GetDimensions());
     if (!codec.Decode2(PixelData, buffer, len))
       return false;
@@ -916,7 +916,7 @@ Bitmap::TryJPEGLSCodec(char * buffer, bool & lossyflag) const
     codec.SetPlanarConfiguration(GetPlanarConfiguration());
     codec.SetPhotometricInterpretation(GetPhotometricInterpretation());
     codec.SetNeedOverlayCleanup(AreOverlaysInPixelData() ||
-                                (ImageHelper::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
+                                (Settings::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
     codec.SetDimensions(GetDimensions());
     DataElement out;
     if (!codec.Decode(PixelData, out))
@@ -991,7 +991,7 @@ Bitmap::TryJPEG2000Codec(char * buffer, bool & lossyflag) const
     codec.SetPlanarConfiguration(GetPlanarConfiguration());
     codec.SetPhotometricInterpretation(GetPhotometricInterpretation());
     codec.SetNeedOverlayCleanup(AreOverlaysInPixelData() ||
-                                (ImageHelper::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
+                                (Settings::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
     codec.SetDimensions(GetDimensions());
     if (!codec.Decode2(PixelData, buffer, len))
       return false;
@@ -1079,7 +1079,7 @@ Bitmap::TryJPEG2000Codec(char * buffer, bool & lossyflag) const
     codec.SetPlanarConfiguration(GetPlanarConfiguration());
     codec.SetPhotometricInterpretation(GetPhotometricInterpretation());
     codec.SetNeedOverlayCleanup(AreOverlaysInPixelData() ||
-                                (ImageHelper::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
+                                (Settings::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
     codec.SetDimensions(GetDimensions());
     DataElement out;
     if (!codec.Decode(PixelData, out))
@@ -1140,7 +1140,7 @@ Bitmap::TryRLECodec(char * buffer, bool & lossyflag) const
     codec.SetPixelFormat(GetPixelFormat());
     codec.SetLUT(GetLUT());
     codec.SetNeedOverlayCleanup(AreOverlaysInPixelData() ||
-                                (ImageHelper::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
+                                (Settings::GetCleanUnusedBits() && UnusedBitsPresentInPixelData()));
     codec.SetBufferLength(len);
     DataElement out;
     if (!codec.Decode(PixelData, out))

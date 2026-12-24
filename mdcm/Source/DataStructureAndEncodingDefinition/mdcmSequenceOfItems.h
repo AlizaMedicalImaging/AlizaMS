@@ -180,6 +180,10 @@ public:
         {
           throw;
         }
+        catch (const ParseLengthException &)
+        {
+          throw;
+        }
         catch (const std::logic_error & ex)
         {
           if (strcmp(ex.what(), "Changed Length") == 0)

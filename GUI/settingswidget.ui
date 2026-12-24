@@ -44,7 +44,7 @@
             <x>0</x>
             <y>0</y>
             <width>973</width>
-            <height>996</height>
+            <height>1068</height>
            </rect>
           </property>
           <layout class="QVBoxLayout" name="verticalLayout_14">
@@ -467,6 +467,50 @@
               <property name="margin">
                <number>6</number>
               </property>
+              <item>
+               <widget class="QCheckBox" name="checklength_checkBox">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="mouseTracking">
+                 <bool>false</bool>
+                </property>
+                <property name="toolTip">
+                 <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;a name=&quot;ucc-5&quot;/&gt;Ensure that the length (VL) does not exceed the stream size; this will prevent the allocation of an excessively large amount of memory and out-of-bounds (OOB) reads.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+                </property>
+                <property name="text">
+                 <string>Check length (VL) ¹</string>
+                </property>
+                <property name="checked">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QCheckBox" name="checkdepth_checkBox">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="mouseTracking">
+                 <bool>false</bool>
+                </property>
+                <property name="toolTip">
+                 <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;a name=&quot;ucc-23&quot;/&gt;Limit the depth of nested datasets (SQ) to 100 to avoid a stack overflow.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+                </property>
+                <property name="text">
+                 <string>Check depth of nested datasets (SQ) ¹</string>
+                </property>
+                <property name="checked">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
               <item>
                <widget class="QCheckBox" name="ram_checkBox">
                 <property name="sizePolicy">
@@ -1336,6 +1380,8 @@ p, li { white-space: pre-wrap; }
   <tabstop>enh_dim_strict_1_radioButton</tabstop>
   <tabstop>enh_dim_strict_radioButton</tabstop>
   <tabstop>enh_dim_skip_radioButton</tabstop>
+  <tabstop>checklength_checkBox</tabstop>
+  <tabstop>checkdepth_checkBox</tabstop>
   <tabstop>ram_checkBox</tabstop>
   <tabstop>pred6_checkBox</tabstop>
   <tabstop>cornell_checkBox</tabstop>

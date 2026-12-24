@@ -33,6 +33,11 @@ SettingsWidget::SettingsWidget(float si) : scale_icons(si)
 #ifdef ALIZA_LOAD_DCM_THREAD
 	dcmthread_checkBox->hide();
 #endif
+#if 1
+	// TODO
+	checklength_checkBox->hide();
+	checkdepth_checkBox->hide();
+#endif
 	x_comboBox->addItem(QString("256"));
 	x_comboBox->addItem(QString("128"));
 	x_comboBox->addItem(QString("64"));
@@ -159,6 +164,8 @@ void SettingsWidget::set_default()
 	icc_checkBox->setChecked(true);
 	supplut_checkBox->setChecked(true);
 	jpegprec_checkBox->setChecked(false);
+	checklength_checkBox->setChecked(true);
+	checkdepth_checkBox->setChecked(true);
 	ram_checkBox->setChecked(false);
 	//
 	enh_dim_uniform_radioButton->setChecked(true);
@@ -555,6 +562,16 @@ bool SettingsWidget::get_rwv_for_enh_pet() const
 	return rwvpet_checkBox->isChecked();
 }
 
+bool SettingsWidget::get_check_depth() const
+{
+	return checkdepth_checkBox->isChecked();
+}
+
+bool SettingsWidget::get_check_length() const
+{
+	return checklength_checkBox->isChecked();
+}
+
 CurrentSettings SettingsWidget::get_current_settings()
 {
 	CurrentSettings s;
@@ -585,5 +602,7 @@ CurrentSettings SettingsWidget::get_current_settings()
 	s.dcm_thread = get_dcm_thread();
 	s.process_multiseries = get_process_multiseries();
 	s.rwv_for_enh_pet = get_rwv_for_enh_pet();
+	s.check_depth = get_check_depth();
+	s.check_length = get_check_length();
 	return s;
 }
