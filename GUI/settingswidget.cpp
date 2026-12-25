@@ -22,6 +22,7 @@
 #include "commonutils.h"
 #include "dicomutils.h"
 #include "codecutils.h"
+#include "mdcmSettings.h"
 
 SettingsWidget::SettingsWidget(float si) : scale_icons(si)
 {
@@ -32,11 +33,6 @@ SettingsWidget::SettingsWidget(float si) : scale_icons(si)
 #endif
 #ifdef ALIZA_LOAD_DCM_THREAD
 	dcmthread_checkBox->hide();
-#endif
-#if 1
-	// TODO
-	checklength_checkBox->hide();
-	checkdepth_checkBox->hide();
 #endif
 	x_comboBox->addItem(QString("256"));
 	x_comboBox->addItem(QString("128"));
@@ -51,9 +47,11 @@ SettingsWidget::SettingsWidget(float si) : scale_icons(si)
 	}
 	readSettings();
 	styleComboBox->setCurrentIndex(saved_idx);
-	connect(reload_pushButton, SIGNAL(clicked()),           this, SLOT(set_default()));
-	connect(pt_doubleSpinBox,  SIGNAL(valueChanged(double)),this, SLOT(update_font_pt(double)));
-	connect(cp1251_checkBox,   SIGNAL(toggled(bool)),       this, SLOT(set_force_cp1251(bool)));
+	connect(reload_pushButton,    SIGNAL(clicked()),           this, SLOT(set_default()));
+	connect(pt_doubleSpinBox,     SIGNAL(valueChanged(double)),this, SLOT(update_font_pt(double)));
+	connect(cp1251_checkBox,      SIGNAL(toggled(bool)),       this, SLOT(set_force_cp1251(bool)));
+	connect(checkdepth_checkBox,  SIGNAL(toggled(bool)),       this, SLOT(update_check_depth(bool)));
+	connect(checklength_checkBox, SIGNAL(toggled(bool)),       this, SLOT(update_check_length(bool)));
 }
 
 short SettingsWidget::get_filtering() const
@@ -304,6 +302,8 @@ void SettingsWidget::readSettings()
 	const int tmp20 = settings.value(QString("filtering"),      0).toInt();
 	const int tmp21 = settings.value(QString("multiseries"),    1).toInt();
 	const int tmp22 = settings.value(QString("rwvpet"),         1).toInt();
+	const int tmp23 = settings.value(QString("checkdepth"),     1).toInt();
+	const int tmp24 = settings.value(QString("checklength"),    1).toInt();
 	settings.endGroup();
 	settings.beginGroup(QString("StyleDialog"));
 	saved_idx = settings.value(QString("saved_idx"), 0).toInt();
@@ -398,6 +398,26 @@ void SettingsWidget::readSettings()
 		f_bilinear_radioButton->setChecked(false);
 		f_trilinear_radioButton->setChecked(false);
 	}
+	if (tmp23 == 1)
+	{
+		checkdepth_checkBox->setChecked(true);
+		update_check_depth(true);
+	}
+	else
+	{
+		checkdepth_checkBox->setChecked(false);
+		update_check_depth(false);
+	}
+	if (tmp24 == 1)
+	{
+		checklength_checkBox->setChecked(true);
+		update_check_length(true);
+	}
+	else
+	{
+		checklength_checkBox->setChecked(false);
+		update_check_length(false);
+	}
 }
 
 void SettingsWidget::writeSettings(QSettings & s)
@@ -427,6 +447,8 @@ void SettingsWidget::writeSettings(QSettings & s)
 	s.setValue(QString("adj_fps_value"), QVariant(adjust_spinBox->value()));
 	s.setValue(QString("multiseries"),   QVariant(multiseries_checkBox->isChecked() ? 1 : 0));
 	s.setValue(QString("rwvpet"),        QVariant(rwvpet_checkBox->isChecked() ? 1 : 0));
+	s.setValue(QString("checkdepth"),    QVariant(checkdepth_checkBox->isChecked() ? 1 : 0));
+	s.setValue(QString("checklength"),   QVariant(checklength_checkBox->isChecked() ? 1 : 0));
 	if (enh_dim_skip_radioButton->isChecked())
 	{
 		s.setValue(QString("enh_strategy"), QVariant(4));
@@ -572,6 +594,16 @@ bool SettingsWidget::get_check_length() const
 	return checklength_checkBox->isChecked();
 }
 
+void SettingsWidget::update_check_depth(bool b)
+{
+	mdcm::Settings::SetCheckDepth(b);
+}
+
+void SettingsWidget::update_check_length(bool b)
+{
+	mdcm::Settings::SetCheckLength(b);
+}
+
 CurrentSettings SettingsWidget::get_current_settings()
 {
 	CurrentSettings s;
@@ -602,7 +634,7 @@ CurrentSettings SettingsWidget::get_current_settings()
 	s.dcm_thread = get_dcm_thread();
 	s.process_multiseries = get_process_multiseries();
 	s.rwv_for_enh_pet = get_rwv_for_enh_pet();
-	s.check_depth = get_check_depth();
-	s.check_length = get_check_length();
+	s.check_depth = get_check_depth(); // unused
+	s.check_length = get_check_length(); // unused
 	return s;
 }

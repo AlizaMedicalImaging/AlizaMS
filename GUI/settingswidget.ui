@@ -125,6 +125,9 @@
                <verstretch>0</verstretch>
               </sizepolicy>
              </property>
+             <property name="mouseTracking">
+              <bool>false</bool>
+             </property>
              <property name="toolTip">
               <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p align=&quot;center&quot;&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;Enhanced PET&lt;/span&gt;&lt;/p&gt;&lt;p&gt;Prefer &lt;span style=&quot; font-style:italic;&quot;&gt;Real World Value Mapping Sequence&lt;/span&gt; for rescale intercept/slope.&lt;/p&gt;&lt;p&gt;If there are multiple mappings, priority is determined by the following order:&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;g/ml{SUVbw), &lt;/span&gt;other&lt;span style=&quot; font-weight:600;&quot;&gt; g/ml, Bq/ml, &lt;/span&gt;first item&lt;/p&gt;&lt;p&gt;Level/window will not be applied.&lt;/p&gt;&lt;p&gt;In the absence of data or in the event of an error, the &lt;span style=&quot; font-style:italic;&quot;&gt;Pixel Value Transformation Sequence&lt;/span&gt; will be used.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
              </property>
@@ -166,6 +169,9 @@
                <verstretch>0</verstretch>
               </sizepolicy>
              </property>
+             <property name="mouseTracking">
+              <bool>false</bool>
+             </property>
              <property name="text">
               <string>Apply Supplemental LUT, if present</string>
              </property>
@@ -182,11 +188,58 @@
                <verstretch>0</verstretch>
               </sizepolicy>
              </property>
+             <property name="mouseTracking">
+              <bool>false</bool>
+             </property>
              <property name="toolTip">
               <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Clean unused bits if &lt;span style=&quot; font-style:italic;&quot;&gt;BitsAllocated &amp;gt; BitsStored. &lt;/span&gt;Little slower, but preferred, there is no guarantee that unused bits are zeroed.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
              </property>
              <property name="text">
               <string>Clean unused bits</string>
+             </property>
+             <property name="checked">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QCheckBox" name="checklength_checkBox">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+             <property name="mouseTracking">
+              <bool>false</bool>
+             </property>
+             <property name="toolTip">
+              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;a name=&quot;ucc-5&quot;/&gt;Ensure that the length (VL) does not exceed the stream size; this will prevent the allocation of an excessively large amount of memory and out-of-bounds (OOB) reads.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+             </property>
+             <property name="text">
+              <string>Check length (VL)</string>
+             </property>
+             <property name="checked">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QCheckBox" name="checkdepth_checkBox">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+             <property name="mouseTracking">
+              <bool>false</bool>
+             </property>
+             <property name="toolTip">
+              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;a name=&quot;ucc-23&quot;/&gt;Limit the depth of nested datasets (SQ) to 100 to avoid a stack overflow.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+             </property>
+             <property name="text">
+              <string>Check depth of nested datasets (SQ)</string>
              </property>
              <property name="checked">
               <bool>true</bool>
@@ -200,6 +253,9 @@
                <horstretch>0</horstretch>
                <verstretch>0</verstretch>
               </sizepolicy>
+             </property>
+             <property name="mouseTracking">
+              <bool>false</bool>
              </property>
              <property name="toolTip">
               <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;There are many Cyrillic data sets with undefined &lt;span style=&quot; font-style:italic;&quot;&gt;Specific Character Set &lt;/span&gt;(0x0008,0x0005) attribute, but using &lt;span style=&quot; font-weight:600;&quot;&gt;Windows-1251&lt;/span&gt; encoding&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
@@ -232,6 +288,9 @@
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
+                <property name="mouseTracking">
+                 <bool>false</bool>
+                </property>
                 <property name="toolTip">
                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Show item identifier&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                 </property>
@@ -250,6 +309,9 @@
                   <horstretch>0</horstretch>
                   <verstretch>0</verstretch>
                  </sizepolicy>
+                </property>
+                <property name="mouseTracking">
+                 <bool>false</bool>
                 </property>
                 <property name="toolTip">
                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Show internals of Structured Report (displayed green)&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
@@ -334,6 +396,9 @@
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
+                <property name="mouseTracking">
+                 <bool>false</bool>
+                </property>
                 <property name="toolTip">
                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Skip SR images&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                 </property>
@@ -393,6 +458,9 @@
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
+                <property name="mouseTracking">
+                 <bool>false</bool>
+                </property>
                 <property name="toolTip">
                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Will use &lt;span style=&quot; font-style:italic;&quot;&gt;Dimension Organization&lt;/span&gt;, but attempt to extract uniform volumes and sort frames by IPP/IOP (or IPV/IOV), if possible. &lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                 </property>
@@ -412,6 +480,9 @@
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
+                <property name="mouseTracking">
+                 <bool>false</bool>
+                </property>
                 <property name="toolTip">
                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-style:italic;&quot;&gt;Dimension Organization&lt;/span&gt; will be stricly followed, if available. Output will be always a single image.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                 </property>
@@ -428,6 +499,9 @@
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
+                <property name="mouseTracking">
+                 <bool>false</bool>
+                </property>
                 <property name="toolTip">
                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-style:italic;&quot;&gt;Dimension Organization&lt;/span&gt; will be stricly followed, if available. Output can be multiple images.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                 </property>
@@ -443,6 +517,9 @@
                   <horstretch>0</horstretch>
                   <verstretch>0</verstretch>
                  </sizepolicy>
+                </property>
+                <property name="mouseTracking">
+                 <bool>false</bool>
                 </property>
                 <property name="toolTip">
                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-style:italic;&quot;&gt;Dimension Organisation&lt;/span&gt; will be skipped, frames will be not sorted, image will be opened as single image.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
@@ -468,56 +545,15 @@
                <number>6</number>
               </property>
               <item>
-               <widget class="QCheckBox" name="checklength_checkBox">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <property name="mouseTracking">
-                 <bool>false</bool>
-                </property>
-                <property name="toolTip">
-                 <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;a name=&quot;ucc-5&quot;/&gt;Ensure that the length (VL) does not exceed the stream size; this will prevent the allocation of an excessively large amount of memory and out-of-bounds (OOB) reads.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-                </property>
-                <property name="text">
-                 <string>Check length (VL) ¹</string>
-                </property>
-                <property name="checked">
-                 <bool>true</bool>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QCheckBox" name="checkdepth_checkBox">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <property name="mouseTracking">
-                 <bool>false</bool>
-                </property>
-                <property name="toolTip">
-                 <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;a name=&quot;ucc-23&quot;/&gt;Limit the depth of nested datasets (SQ) to 100 to avoid a stack overflow.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-                </property>
-                <property name="text">
-                 <string>Check depth of nested datasets (SQ) ¹</string>
-                </property>
-                <property name="checked">
-                 <bool>true</bool>
-                </property>
-               </widget>
-              </item>
-              <item>
                <widget class="QCheckBox" name="ram_checkBox">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                   <horstretch>0</horstretch>
                   <verstretch>0</verstretch>
                  </sizepolicy>
+                </property>
+                <property name="mouseTracking">
+                 <bool>false</bool>
                 </property>
                 <property name="toolTip">
                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Try to load files even if there is not enough RAM.&lt;/p&gt;&lt;p&gt;Please note that this is applicable to individual file or single series only.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
@@ -535,6 +571,9 @@
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
+                <property name="mouseTracking">
+                 <bool>false</bool>
+                </property>
                 <property name="toolTip">
                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; &quot;&gt;Known bug that is a result of &lt;/span&gt;&lt;span style=&quot; &quot;&gt;16-bit integer overflow in predictor&lt;/span&gt;&lt;span style=&quot; &quot;&gt;. &lt;/span&gt;&lt;span style=&quot;  font-weight:600;&quot;&gt;W&lt;/span&gt;&lt;span style=&quot;  font-weight:600;&quot;&gt;ill cause an incorrect decompression of correctly compressed images&lt;/span&gt;&lt;span style=&quot; &quot;&gt;. &lt;/span&gt;&lt;span style=&quot; &quot;&gt;The option will &lt;/span&gt;&lt;span style=&quot;  font-style:italic;&quot;&gt;not&lt;/span&gt;&lt;span style=&quot; &quot;&gt; be saved.&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                 </property>
@@ -551,6 +590,9 @@
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
+                <property name="mouseTracking">
+                 <bool>false</bool>
+                </property>
                 <property name="toolTip">
                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; &quot;&gt;Known bug that leads to invalid values in the Huffmann table when images with 16 bit/sample &lt;/span&gt;&lt;span style=&quot; &quot;&gt;are compressed. The option will &lt;/span&gt;&lt;span style=&quot;  font-style:italic;&quot;&gt;not&lt;/span&gt;&lt;span style=&quot; &quot;&gt; be saved.&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                 </property>
@@ -566,6 +608,9 @@
                   <horstretch>0</horstretch>
                   <verstretch>0</verstretch>
                  </sizepolicy>
+                </property>
+                <property name="mouseTracking">
+                 <bool>false</bool>
                 </property>
                 <property name="toolTip">
                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Assume that JPEG header is correct and try to fix wrong &lt;span style=&quot; font-style:italic;&quot;&gt;&amp;quot;Bits Stored&amp;quot;&lt;/span&gt; DICOM tag for JPEG encapsulated files.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
@@ -585,6 +630,9 @@
                   <horstretch>0</horstretch>
                   <verstretch>0</verstretch>
                  </sizepolicy>
+                </property>
+                <property name="mouseTracking">
+                 <bool>false</bool>
                 </property>
                 <property name="text">
                  <string>Don't apply Level/Window to PET</string>
@@ -877,6 +925,9 @@
                <verstretch>0</verstretch>
               </sizepolicy>
              </property>
+             <property name="mouseTracking">
+              <bool>false</bool>
+             </property>
              <property name="toolTip">
               <string/>
              </property>
@@ -895,6 +946,9 @@
                <horstretch>0</horstretch>
                <verstretch>0</verstretch>
               </sizepolicy>
+             </property>
+             <property name="mouseTracking">
+              <bool>false</bool>
              </property>
              <property name="toolTip">
               <string>Multi view widget is a separate window, show as a tab otherwise.</string>
@@ -1272,6 +1326,9 @@ p, li { white-space: pre-wrap; }
                      <verstretch>0</verstretch>
                     </sizepolicy>
                    </property>
+                   <property name="mouseTracking">
+                    <bool>false</bool>
+                   </property>
                    <property name="toolTip">
                     <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;This will ensure maximum FPS while rotating or moving the volume, ignoring mouse events.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                    </property>
@@ -1370,6 +1427,8 @@ p, li { white-space: pre-wrap; }
   <tabstop>icc_checkBox</tabstop>
   <tabstop>supplut_checkBox</tabstop>
   <tabstop>clean_unused_checkBox</tabstop>
+  <tabstop>checklength_checkBox</tabstop>
+  <tabstop>checkdepth_checkBox</tabstop>
   <tabstop>cp1251_checkBox</tabstop>
   <tabstop>srchapters_checkBox</tabstop>
   <tabstop>srinfo_checkBox</tabstop>
@@ -1380,8 +1439,6 @@ p, li { white-space: pre-wrap; }
   <tabstop>enh_dim_strict_1_radioButton</tabstop>
   <tabstop>enh_dim_strict_radioButton</tabstop>
   <tabstop>enh_dim_skip_radioButton</tabstop>
-  <tabstop>checklength_checkBox</tabstop>
-  <tabstop>checkdepth_checkBox</tabstop>
   <tabstop>ram_checkBox</tabstop>
   <tabstop>pred6_checkBox</tabstop>
   <tabstop>cornell_checkBox</tabstop>
