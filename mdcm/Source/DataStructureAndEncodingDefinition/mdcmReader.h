@@ -85,12 +85,6 @@ public:
 #endif
 
 protected:
-  bool
-  ReadPreamble();
-  bool
-  ReadMetaInformation();
-  bool
-  ReadDataSet();
   SmartPointer<File> F;
 
 private:

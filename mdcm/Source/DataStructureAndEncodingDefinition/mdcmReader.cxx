@@ -199,24 +199,6 @@ Reader::~Reader()
   }
 }
 
-bool
-Reader::ReadPreamble()
-{
-  return true;
-}
-
-bool
-Reader::ReadMetaInformation()
-{
-  return true;
-}
-
-bool
-Reader::ReadDataSet()
-{
-  return true;
-}
-
 TransferSyntax
 Reader::GuessTransferSyntax()
 {
