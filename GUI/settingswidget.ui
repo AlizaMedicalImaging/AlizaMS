@@ -52,6 +52,50 @@
             <number>6</number>
            </property>
            <item>
+            <widget class="QCheckBox" name="checklength_checkBox">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+             <property name="mouseTracking">
+              <bool>false</bool>
+             </property>
+             <property name="toolTip">
+              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;a name=&quot;ucc-5&quot;/&gt;Ensure that the length (VL) does not exceed the stream size; this will prevent the allocation of an excessively large amount of memory and out-of-bounds (OOB) reads. &lt;a name=&quot;ucc-33&quot;/&gt;This is done to provide protection against specially crafted malicious files; however, there are also some harmless erroneus files, and the option allows to open them.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+             </property>
+             <property name="text">
+              <string>Length (VL) verification; can prevent the reading of certain erroneous files</string>
+             </property>
+             <property name="checked">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QCheckBox" name="checkdepth_checkBox">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+             <property name="mouseTracking">
+              <bool>false</bool>
+             </property>
+             <property name="toolTip">
+              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;a name=&quot;ucc-15&quot;/&gt;Limit the depth of nested datasets (SQ) to 100 to prevent stack overflow. This should not affect standard DICOM files; the limit applies only to specially crafted malicious files.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+             </property>
+             <property name="text">
+              <string>Limit depth of nested datasets (SQ)</string>
+             </property>
+             <property name="checked">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
             <widget class="QCheckBox" name="multiseries_checkBox">
              <property name="sizePolicy">
               <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
@@ -196,50 +240,6 @@
              </property>
              <property name="text">
               <string>Clean unused bits</string>
-             </property>
-             <property name="checked">
-              <bool>true</bool>
-             </property>
-            </widget>
-           </item>
-           <item>
-            <widget class="QCheckBox" name="checklength_checkBox">
-             <property name="sizePolicy">
-              <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-               <horstretch>0</horstretch>
-               <verstretch>0</verstretch>
-              </sizepolicy>
-             </property>
-             <property name="mouseTracking">
-              <bool>false</bool>
-             </property>
-             <property name="toolTip">
-              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;a name=&quot;ucc-5&quot;/&gt;Ensure that the length (VL) does not exceed the stream size; this will prevent the allocation of an excessively large amount of memory and out-of-bounds (OOB) reads.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-             </property>
-             <property name="text">
-              <string>Check length (VL)</string>
-             </property>
-             <property name="checked">
-              <bool>true</bool>
-             </property>
-            </widget>
-           </item>
-           <item>
-            <widget class="QCheckBox" name="checkdepth_checkBox">
-             <property name="sizePolicy">
-              <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-               <horstretch>0</horstretch>
-               <verstretch>0</verstretch>
-              </sizepolicy>
-             </property>
-             <property name="mouseTracking">
-              <bool>false</bool>
-             </property>
-             <property name="toolTip">
-              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;a name=&quot;ucc-23&quot;/&gt;Limit the depth of nested datasets (SQ) to 100 to avoid a stack overflow.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-             </property>
-             <property name="text">
-              <string>Check depth of nested datasets (SQ)</string>
              </property>
              <property name="checked">
               <bool>true</bool>
@@ -1420,6 +1420,8 @@ p, li { white-space: pre-wrap; }
  <tabstops>
   <tabstop>tabWidget</tabstop>
   <tabstop>scrollArea_3</tabstop>
+  <tabstop>checklength_checkBox</tabstop>
+  <tabstop>checkdepth_checkBox</tabstop>
   <tabstop>multiseries_checkBox</tabstop>
   <tabstop>overlays_checkBox</tabstop>
   <tabstop>mosaic_checkBox</tabstop>
@@ -1427,8 +1429,6 @@ p, li { white-space: pre-wrap; }
   <tabstop>icc_checkBox</tabstop>
   <tabstop>supplut_checkBox</tabstop>
   <tabstop>clean_unused_checkBox</tabstop>
-  <tabstop>checklength_checkBox</tabstop>
-  <tabstop>checkdepth_checkBox</tabstop>
   <tabstop>cp1251_checkBox</tabstop>
   <tabstop>srchapters_checkBox</tabstop>
   <tabstop>srinfo_checkBox</tabstop>
