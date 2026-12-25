@@ -51,6 +51,8 @@ private:
 
 private slots:
 	void set_force_cp1251(bool);
+	void update_check_depth(bool);
+	void update_check_length(bool);
 
 public slots:
 	void set_default();
