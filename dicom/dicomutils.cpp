@@ -12976,7 +12976,15 @@ QString DicomUtils::read_dicom(
 #else
 		reader.SetFileName(filenames.at(x).toLocal8Bit().constData());
 #endif
-		if (!reader.Read()) continue;
+		if (!reader.Read())
+		{
+			if (is_dicom_file(filenames.at(x)))
+			{
+				if (!message_.isEmpty()) message_ += QChar('\n');
+				message_ += " failed to read";
+			}
+			continue;
+		}
 #ifndef ALIZA_LOAD_DCM_THREAD
 		QApplication::processEvents();
 #endif
@@ -12984,6 +12992,8 @@ QString DicomUtils::read_dicom(
 		const mdcm::DataSet & ds = file.GetDataSet();
 		if (ds.IsEmpty())
 		{
+			if (!message_.isEmpty()) message_ += QChar('\n');
+			message_ += " empty dataset";
 			continue;
 		}
 #ifndef ALIZA_LOAD_DCM_THREAD
