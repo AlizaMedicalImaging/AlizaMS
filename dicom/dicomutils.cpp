@@ -12980,8 +12980,16 @@ QString DicomUtils::read_dicom(
 		{
 			if (is_dicom_file(filenames.at(x)))
 			{
-				if (!message_.isEmpty()) message_ += QChar('\n');
-				message_ += " failed to read";
+				if (!message_.isEmpty()) message_.append(QChar('\n'));
+				message_.append(QString(" failed to read"));
+				if (settings.check_length)
+				{
+					message_.append(QString(", Length validation is ON"));
+				}
+				if (settings.check_depth)
+				{
+					message_.append(QString(", Limit depth is ON"));
+				}
 			}
 			continue;
 		}
@@ -12992,8 +13000,8 @@ QString DicomUtils::read_dicom(
 		const mdcm::DataSet & ds = file.GetDataSet();
 		if (ds.IsEmpty())
 		{
-			if (!message_.isEmpty()) message_ += QChar('\n');
-			message_ += " empty dataset";
+			if (!message_.isEmpty()) message_.append(QChar('\n'));
+			message_.append(QString(" empty dataset"));
 			continue;
 		}
 #ifndef ALIZA_LOAD_DCM_THREAD

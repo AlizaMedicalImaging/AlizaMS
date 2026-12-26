@@ -634,7 +634,7 @@ CurrentSettings SettingsWidget::get_current_settings()
 	s.dcm_thread = get_dcm_thread();
 	s.process_multiseries = get_process_multiseries();
 	s.rwv_for_enh_pet = get_rwv_for_enh_pet();
-	s.check_depth = get_check_depth(); // unused
-	s.check_length = get_check_length(); // unused
+	s.check_depth = get_check_depth();
+	s.check_length = get_check_length();
 	return s;
 }
