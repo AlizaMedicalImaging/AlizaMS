@@ -12981,14 +12981,17 @@ QString DicomUtils::read_dicom(
 			if (is_dicom_file(filenames.at(x)))
 			{
 				if (!message_.isEmpty()) message_.append(QChar('\n'));
-				message_.append(QString(" failed to read"));
-				if (settings.check_length)
+				message_.append(QString(" failed"));
+				const mdcm::ReaderErrorCode reader_error = reader.GetReaderErrorCode();
+				if (reader_error == mdcm::ReaderErrorCode::CheckVLFailed)
 				{
-					message_.append(QString(", Length validation is ON"));
+					message_.append(QString(
+						", Length (VL) validation failed, it can be disabled in \"Settings\" (caution)"));
 				}
-				if (settings.check_depth)
+				else if (reader_error == mdcm::ReaderErrorCode::DepthLimit)
 				{
-					message_.append(QString(", Limit depth is ON"));
+					message_.append(QString(
+						", Limit depth exceeded , it can be disabled in \"Settings\" (caution)"));
 				}
 			}
 			continue;

@@ -29,18 +29,22 @@ namespace mdcm
 {
 /**
  * Reader
- *
- * This class is a non-validating reader, it will only performs well-
- * formedness check only, and to some extent catch known error (non
- * well-formed document).
- *
  * A DataSet DOES NOT contains group 0x0002 (see FileMetaInformation)
  *
- * This is really a DataSet reader. This will not make sure the dataset conform
+ * This is really a DataSet reader; will not make sure the dataset conform
  * to any IOD at all.
- * MDCM will not produce warning for non-alphabetical order.
  *
  */
+
+enum class ReaderErrorCode : uint16_t
+{
+  NoError = 0,
+  NoFile = 1,
+  CheckVLFailed = 2,
+  DepthLimit = 3,
+  OtherError = 999
+};
+
 class MDCM_EXPORT Reader
 {
 public:
@@ -83,9 +87,11 @@ public:
   // Use native std::streampos / std::streamoff directly from the stream from C++
   size_t GetStreamCurrentPosition() const;
 #endif
+  ReaderErrorCode GetReaderErrorCode() const;
 
 protected:
   SmartPointer<File> F;
+  ReaderErrorCode error_code{};
 
 private:
   template <typename T_Caller>
