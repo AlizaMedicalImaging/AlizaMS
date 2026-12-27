@@ -1908,6 +1908,7 @@ VR::VRType GetVRFromTag(const Tag & t)
     case 0x00209164: return VR::UI;
     case 0x00209165: return VR::AT;
     case 0x00209167: return VR::AT;
+    case 0x00209168: return VR::UL;
     case 0x00209170: return VR::SQ;
     case 0x00209171: return VR::SQ;
     case 0x00209172: return VR::SQ;
@@ -2946,6 +2947,7 @@ VR::VRType GetVRFromTag(const Tag & t)
     case 0x0040e008: return VR::SQ;
     case 0x0040e010: return VR::UR;
     case 0x0040e011: return VR::UI;
+    case 0x0040e012: return VR::UR;
     case 0x0040e020: return VR::CS;
     case 0x0040e021: return VR::SQ;
     case 0x0040e022: return VR::SQ;
@@ -4163,6 +4165,7 @@ VR::VRType GetVRFromTag(const Tag & t)
     case 0x30040070: return VR::DS;
     case 0x30040072: return VR::DS;
     case 0x30040074: return VR::DS;
+    case 0x3004007f: return VR::LO;
     case 0x30040080: return VR::SQ;
     case 0x30040081: return VR::SQ;
     case 0x30040082: return VR::CS;
