@@ -51,6 +51,7 @@
 #include "commonutils.h"
 #include "aliza.h"
 #include <exception>
+#include <iostream>
 
 namespace
 {
@@ -893,7 +894,21 @@ void SQtree::read_file(const QString & f, const bool use_lock)
 		ok = reader.Read();
 		if (!ok)
 		{
-			ms_lineEdit->setText(QString("Error: can not process the file."));
+			const mdcm::ReaderErrorCode error_code = reader.GetReaderErrorCode();
+			if (error_code == mdcm::ReaderErrorCode::CheckVLFailed)
+			{
+				ms_lineEdit->setText(QString(
+					"Error: 'Length (VL) verification' failed, it can be disabled in \"Settings\" (caution)"));
+			}
+			else if (error_code == mdcm::ReaderErrorCode::DepthLimit)
+			{
+				ms_lineEdit->setText(QString(
+					"Error: 'Limit depth' exceeded, it can be disabled in \"Settings\" (caution)"));
+			}
+			else
+			{
+				ms_lineEdit->setText(QString("Error: can not process the file"));
+			}
 #if (defined SQTREE_LOCK_TREE && SQTREE_LOCK_TREE==1)
 			if (use_lock) lock0 = false;
 #endif
@@ -1053,6 +1068,15 @@ void SQtree::read_file_and_series(const QString & ff, const bool use_lock)
 				const mdcm::File & file = reader.GetFile();
 				const mdcm::DataSet & ds = file.GetDataSet();
 				series_uid_ok = DicomUtils::get_string_value(ds, mdcm::Tag(0x0020,0x000e), series_uid);
+			}
+			else
+			{
+				const mdcm::ReaderErrorCode error_code = reader.GetReaderErrorCode();
+#if 1
+				std::cout
+					<< "Metadata Viewer: file " << f.toStdString()
+					<< ", error code " << static_cast<unsigned short>(error_code) << std::endl;
+#endif
 			}
 		}
 		if (series_uid_ok)
@@ -1689,9 +1713,9 @@ void SQtree::dropEvent(QDropEvent * e)
 				int c{-1};
 				QMap<int, QVariant> role;
 				stream >> r >> c >> role;
-	#if 0
+#if 0
 				std::cout << "row = " << r << ", column = " << c << std::endl;
-	#endif
+#endif
 				(void)c;
 				(void)role;
 				if (aliza)

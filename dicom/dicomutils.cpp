@@ -12986,12 +12986,12 @@ QString DicomUtils::read_dicom(
 				if (reader_error == mdcm::ReaderErrorCode::CheckVLFailed)
 				{
 					message_.append(QString(
-						", Length (VL) validation failed, it can be disabled in \"Settings\" (caution)"));
+						", 'Length (VL) verification' failed, it can be disabled in \"Settings\" (caution)"));
 				}
 				else if (reader_error == mdcm::ReaderErrorCode::DepthLimit)
 				{
 					message_.append(QString(
-						", Limit depth exceeded , it can be disabled in \"Settings\" (caution)"));
+						", 'Limit depth' exceeded, it can be disabled in \"Settings\" (caution)"));
 				}
 			}
 			continue;
