@@ -624,6 +624,17 @@ const char * const UIDsStrings[][2] = {
   //
   //////////////////////////////////////////////
 
+  //////////////////////////////////////////////
+  //
+  // 2026e
+  //
+  { "1.2.840.10008.5.1.4.1.1.2.3", "CT Image Storage - For Processing"},
+  { "1.2.840.10008.5.1.4.1.1.2.4", "Enhanced CT Image Storage - For Processing"},
+  { "1.2.840.10008.5.1.4.1.1.2.5", "Legacy Converted Enhanced CT Image Storage - For Processing"},
+  //
+  //
+  //
+  //////////////////////////////////////////////
   { nullptr, nullptr }
 };
 

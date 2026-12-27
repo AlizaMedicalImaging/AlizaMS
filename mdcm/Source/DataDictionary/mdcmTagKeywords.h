@@ -1866,6 +1866,7 @@ namespace Keywords
   typedef mdcm::Attribute<0x0020, 0x9164> DimensionOrganizationUID;
   typedef mdcm::Attribute<0x0020, 0x9165> DimensionIndexPointer;
   typedef mdcm::Attribute<0x0020, 0x9167> FunctionalGroupPointer;
+  typedef mdcm::Attribute<0x0020, 0x9168> TotalNumberOfFramesInConcatenation;
   typedef mdcm::Attribute<0x0020, 0x9170> UnassignedSharedConvertedAttributesSequence;
   typedef mdcm::Attribute<0x0020, 0x9171> UnassignedPerFrameConvertedAttributesSequence;
   typedef mdcm::Attribute<0x0020, 0x9172> ConversionSourceAttributesSequence;
@@ -2914,6 +2915,7 @@ namespace Keywords
   typedef mdcm::Attribute<0x0040, 0xe008> DocumentClassCodeSequence;
   typedef mdcm::Attribute<0x0040, 0xe010> RetrieveURI;
   typedef mdcm::Attribute<0x0040, 0xe011> RetrieveLocationUID;
+  typedef mdcm::Attribute<0x0040, 0xe012> DisplayURI;
   typedef mdcm::Attribute<0x0040, 0xe020> TypeOfInstances;
   typedef mdcm::Attribute<0x0040, 0xe021> DICOMRetrievalSequence;
   typedef mdcm::Attribute<0x0040, 0xe022> DICOMMediaRetrievalSequence;
@@ -4137,6 +4139,7 @@ namespace Keywords
   typedef mdcm::Attribute<0x3004, 0x0070> DVHMinimumDose;
   typedef mdcm::Attribute<0x3004, 0x0072> DVHMaximumDose;
   typedef mdcm::Attribute<0x3004, 0x0074> DVHMeanDose;
+  typedef mdcm::Attribute<0x3004, 0x007f> DoseCalculationModelName;
   typedef mdcm::Attribute<0x3004, 0x0080> DoseCalculationModelSequence;
   typedef mdcm::Attribute<0x3004, 0x0081> DoseCalculationAlgorithmSequence;
   typedef mdcm::Attribute<0x3004, 0x0082> CommissioningStatus;

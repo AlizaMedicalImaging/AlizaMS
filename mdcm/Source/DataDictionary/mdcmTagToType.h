@@ -3510,9 +3510,9 @@ template <> struct TagToType<0x0010,0x0047>
 {
   typedef VRToType<VR::UR>::Type Type;
   enum:long long { VRType = VR::UR };
-  enum { VMType = VM::VM1_n };
+  enum { VMType = VM::VM1 };
   static const char * GetVRString() { return "UR"; }
-  static const char * GetVMString() { return "1-n"; }
+  static const char * GetVMString() { return "1"; }
 };
 
 template <> struct TagToType<0x0010,0x0050>
@@ -5922,9 +5922,9 @@ template <> struct TagToType<0x0014,0x4106>
 {
   typedef VRToType<VR::SQ>::Type Type;
   enum:long long { VRType = VR::SQ };
-  enum { VMType = VM::VM1_n };
+  enum { VMType = VM::VM1 };
   static const char * GetVRString() { return "SQ"; }
-  static const char * GetVMString() { return "1-n"; }
+  static const char * GetVMString() { return "1"; }
 };
 
 template <> struct TagToType<0x0014,0x4107>
@@ -6615,9 +6615,9 @@ template <> struct TagToType<0x0014,0x6025>
 {
   typedef VRToType<VR::ST>::Type Type;
   enum:long long { VRType = VR::ST };
-  enum { VMType = VM::VM1_n };
+  enum { VMType = VM::VM1 };
   static const char * GetVRString() { return "ST"; }
-  static const char * GetVMString() { return "1-n"; }
+  static const char * GetVMString() { return "1"; }
 };
 
 template <> struct TagToType<0x0014,0x6026>
@@ -16898,6 +16898,15 @@ template <> struct TagToType<0x0020,0x9167>
   static const char * GetVMString() { return "1"; }
 };
 
+template <> struct TagToType<0x0020,0x9168>
+{
+  typedef VRToType<VR::UL>::Type Type;
+  enum:long long { VRType = VR::UL };
+  enum { VMType = VM::VM1 };
+  static const char * GetVRString() { return "UL"; }
+  static const char * GetVMString() { return "1"; }
+};
+
 template <> struct TagToType<0x0020,0x9170>
 {
   typedef VRToType<VR::SQ>::Type Type;
@@ -26030,6 +26039,15 @@ template <> struct TagToType<0x0040,0xe011>
   enum:long long { VRType = VR::UI };
   enum { VMType = VM::VM1 };
   static const char * GetVRString() { return "UI"; }
+  static const char * GetVMString() { return "1"; }
+};
+
+template <> struct TagToType<0x0040,0xe012>
+{
+  typedef VRToType<VR::UR>::Type Type;
+  enum:long long { VRType = VR::UR };
+  enum { VMType = VM::VM1 };
+  static const char * GetVRString() { return "UR"; }
   static const char * GetVMString() { return "1"; }
 };
 
@@ -36965,6 +36983,15 @@ template <> struct TagToType<0x3004,0x0074>
   enum:long long { VRType = VR::DS };
   enum { VMType = VM::VM1 };
   static const char * GetVRString() { return "DS"; }
+  static const char * GetVMString() { return "1"; }
+};
+
+template <> struct TagToType<0x3004,0x007f>
+{
+  typedef VRToType<VR::LO>::Type Type;
+  enum:long long { VRType = VR::LO };
+  enum { VMType = VM::VM1 };
+  static const char * GetVRString() { return "LO"; }
   static const char * GetVMString() { return "1"; }
 };
 
