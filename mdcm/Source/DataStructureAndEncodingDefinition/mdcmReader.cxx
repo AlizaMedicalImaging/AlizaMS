@@ -352,9 +352,11 @@ template <typename T_Caller>
 bool
 Reader::InternalReadCommon(const T_Caller & caller)
 {
+  error_code = ReaderErrorCode::NoError;
   if (!Stream || !*Stream)
   {
     mdcmErrorMacro("No File");
+    error_code = ReaderErrorCode::NoFile;
     return false;
   }
   bool success = true;
@@ -691,18 +693,21 @@ Reader::InternalReadCommon(const T_Caller & caller)
         else
         {
           mdcmWarningMacro("Exception in Reader.cxx (2)");
+          error_code = ReaderErrorCode::OtherError;
           success = false;
         }
       }
 #else
       mdcmDebugMacro(ex.what());
       (void)ex;
+      error_code = ReaderErrorCode::OtherError;
       success = false;
 #endif /* MDCM_SUPPORT_BROKEN_IMPLEMENTATION */
     }
     catch (...)
     {
       mdcmWarningMacro("Exception in Reader.cxx (3)");
+      error_code = ReaderErrorCode::OtherError;
       success = false;
     }
     caller.Check(success, *Stream);
@@ -710,16 +715,19 @@ Reader::InternalReadCommon(const T_Caller & caller)
   catch (const ParseDepthException &)
   {
     mdcmAlwaysWarnMacro("ParseDepthException in Reader");
+    error_code = ReaderErrorCode::DepthLimit;
     success = false;
   }
   catch (const ParseLengthException &)
   {
     mdcmAlwaysWarnMacro("ParseLengthException in Reader");
+    error_code = ReaderErrorCode::CheckVLFailed;
     success = false;
   }
   catch (...)
   {
     mdcmWarningMacro("Exception in Reader.cxx (4)");
+    error_code = ReaderErrorCode::OtherError;
     success = false;
   }
   return success;
@@ -867,6 +875,11 @@ Reader::SetFileName(const char * p)
     Ifstream = nullptr;
     Stream = nullptr;
   }
+}
+
+ReaderErrorCode Reader::GetReaderErrorCode() const
+{
+	return error_code;
 }
 
 #if 0
