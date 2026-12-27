@@ -63,7 +63,7 @@
               <bool>false</bool>
              </property>
              <property name="toolTip">
-              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;a name=&quot;ucc-5&quot;/&gt;Ensure that the length (VL) does not exceed the stream size; this will prevent the allocation of an excessively large amount of memory and out-of-bounds (OOB) reads. &lt;a name=&quot;ucc-33&quot;/&gt;This is done to provide protection against specially crafted malicious files; however, there are also some harmless erroneus files, and the option allows to open them.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+              <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;a name=&quot;ucc-5&quot;/&gt;Ensure that the length (VL) does not exceed the stream size; this will prevent the allocation of an excessively large amount of memory and possible out-of-bounds (OOB) reads. &lt;a name=&quot;ucc-33&quot;/&gt;This is done to provide protection against specially crafted malicious files; however, there are also some harmless erroneus files, and the option allows to open them.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
              </property>
              <property name="text">
               <string>Length (VL) verification; can prevent the reading of certain erroneous files</string>
