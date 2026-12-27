@@ -28,6 +28,7 @@
 #include "mdcmSwapper.h"
 #include "mdcmTagToType.h"
 #include "mdcmTag.h"
+#include "mdcmSettings.h"
 
 namespace mdcm
 {
@@ -391,6 +392,25 @@ ReadExplicitDataElement(std::istream & is, ExplicitDataElement & de)
   }
   else
   {
+    if (Settings::GetCheckLength())
+    {
+      const std::streampos cur = is.tellg();
+      if (cur != std::streampos(-1))
+      {
+        is.seekg(0, std::ios::end);
+        const std::streampos end = is.tellg();
+        is.seekg(cur);
+        if (end != std::streampos(-1) && is.good() &&
+            static_cast<uint64_t>(end - cur) < static_cast<uint32_t>(vl))
+        {
+          mdcmAlwaysWarnMacro(
+            "The \"Value Length\" of tag " << t <<
+            " is " << static_cast<double>(vl) / (1024.0 * 1024.0) <<
+            " MB and exceeds the remaining stream size; the file will be rejected.");
+          throw ParseLengthException();
+        }
+      }
+    }
     bv = new ByteValue;
   }
   bv->SetLength(vl);
@@ -403,7 +423,6 @@ ReadExplicitDataElement(std::istream & is, ExplicitDataElement & de)
   de.SetTag(t);
   de.SetVR(vr);
   de.SetVL(vl);
-  // MM: There should be a way to set the Value to the nullptr pointer.
   de.SetValue(*bv);
   return true;
 }
@@ -440,6 +459,25 @@ ReadImplicitDataElement(std::istream & is, ImplicitDataElement & de)
   }
   else
   {
+    if (Settings::GetCheckLength())
+    {
+      const std::streampos cur = is.tellg();
+      if (cur != std::streampos(-1))
+      {
+        is.seekg(0, std::ios::end);
+        const std::streampos end = is.tellg();
+        is.seekg(cur);
+        if (end != std::streampos(-1) && is.good() &&
+            static_cast<uint64_t>(end - cur) < static_cast<uint32_t>(vl))
+        {
+          mdcmAlwaysWarnMacro(
+            "The \"Value Length\" of tag " << t <<
+            " is " << static_cast<double>(vl) / (1024.0 * 1024.0) <<
+            " MB and exceeds the remaining stream size; the file will be rejected.");
+          throw ParseLengthException();
+        }
+      }
+    }
     bv = new ByteValue;
   }
   bv->SetLength(vl);
