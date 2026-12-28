@@ -2612,11 +2612,7 @@ bool DicomUtils::get_ds_values(
 	const mdcm::ByteValue * bv = e.GetByteValue();
 	if (!bv) return false;
 	QString tmp0 = QString::fromLatin1(bv->GetPointer(), bv->GetLength());
-	if (tmp0.contains(QString(",")))
-	{
-		// Workaround invalid VR
-		tmp0.replace(QString(","), QString("."));
-	}
+	if (tmp0.contains(QString(","))) return false;
 #if QT_VERSION >= QT_VERSION_CHECK(5,14,0)
 	const QStringList tmp1 = tmp0.split(QString("\\"), Qt::SkipEmptyParts);
 #else
@@ -2643,11 +2639,7 @@ bool DicomUtils::priv_get_ds_values(
 	const mdcm::ByteValue * bv = e.GetByteValue();
 	if (!bv) return false;
 	QString tmp0 = QString::fromLatin1(bv->GetPointer(), bv->GetLength());
-	if (tmp0.contains(QString(",")))
-	{
-		// Workaround invalid VR
-		tmp0.replace(QString(","), QString("."));
-	}
+	if (tmp0.contains(QString(","))) return false;
 #if QT_VERSION >= QT_VERSION_CHECK(5,14,0)
 	const QStringList tmp1 = tmp0.split(QString("\\"), Qt::SkipEmptyParts);
 #else
@@ -3215,11 +3207,9 @@ void DicomUtils::load_contour(const mdcm::DataSet & ds, ImageVariant * ivariant)
 			}
 			// ContourData
 			const mdcm::Tag tcontourdata(0x3006, 0x0050);
-			const mdcm::DataElement & contourdata = nestedds2.GetDataElement(tcontourdata);
-			mdcm::Attribute<0x3006,0x0050> at1;
-			at1.SetFromDataElement(contourdata);
-			const double * varray_p = at1.GetValues();
-			const unsigned int vertices = at1.GetNumberOfValues() / 3;
+			std::vector<double> varray;
+			const bool varray_ok = get_ds_values(nestedds2, tcontourdata, varray);
+			if (!varray_ok || varray.empty() || varray.size() % 3 != 0) continue;
 			Contour * contour = new Contour();
 			contour->id = i;
 			contour->roiid = roi.id;
@@ -3247,12 +3237,12 @@ void DicomUtils::load_contour(const mdcm::DataSet & ds, ImageVariant * ivariant)
 			{
 				contour->type = 0;
 			}
-			for (unsigned int j = 0; j < vertices * 3; j += 3)
+			for (unsigned int j = 0; j < varray.size(); j += 3)
 			{
 				DPoint point;
-				point.x = static_cast<float>(varray_p[j + 0]);
-				point.y = static_cast<float>(varray_p[j + 1]);
-				point.z = static_cast<float>(varray_p[j + 2]);
+				point.x = static_cast<float>(varray.at(j + 0));
+				point.y = static_cast<float>(varray.at(j + 1));
+				point.z = static_cast<float>(varray.at(j + 2));
 #if 1
 				// initialize to silence Coverity warning
 				point.u = 0.0f;
@@ -3520,6 +3510,10 @@ bool DicomUtils::read_slices_uihgrid(
 	{
 		if (pat_orient.size() != 6) return false;
 	}
+	else
+	{
+		return false;
+	}
 	//
 	double spacing_x{};
 	double spacing_y{};
@@ -3605,6 +3599,10 @@ bool DicomUtils::read_slices_uihgrid(
 		if (DicomUtils::get_ds_values(nds, tImagePositionPatient, pat_pos))
 		{
 			if (pat_pos.size() != 3) return false;
+		}
+		else
+		{
+			return false;
 		}
 		double * p = new double[9];
 		p[0] = pat_pos[0];
