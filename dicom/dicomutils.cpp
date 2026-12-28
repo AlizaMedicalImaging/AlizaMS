@@ -3237,7 +3237,7 @@ void DicomUtils::load_contour(const mdcm::DataSet & ds, ImageVariant * ivariant)
 			{
 				contour->type = 0;
 			}
-			for (unsigned int j = 0; j < varray.size(); j += 3)
+			for (size_t j = 0; j < varray.size(); j += 3)
 			{
 				DPoint point;
 				point.x = static_cast<float>(varray.at(j + 0));
