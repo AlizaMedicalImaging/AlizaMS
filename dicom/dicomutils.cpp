@@ -3493,11 +3493,11 @@ bool DicomUtils::read_slices_uihgrid(
 	int num_slices{};
 	{
 		std::vector<double> result;
-		if (DicomUtils::priv_get_ds_values(ds, tMRNumberOfSliceInVolume, result))
+		if (priv_get_ds_values(ds, tMRNumberOfSliceInVolume, result))
 		{
 			num_slices = static_cast<int>(result[0]);
 		}
-		else if (DicomUtils::get_ds_values(ds, mdcm::Tag(0x0065,0x1050), result))
+		else if (get_ds_values(ds, mdcm::Tag(0x0065,0x1050), result))
 		{
 			num_slices = static_cast<int>(result[0]);
 		}
@@ -3596,7 +3596,7 @@ bool DicomUtils::read_slices_uihgrid(
 		const mdcm::DataSet & nds = item.GetNestedDataSet();
 		const mdcm::Tag tImagePositionPatient(0x0020,0x0032);
 		std::vector<double> pat_pos;
-		if (DicomUtils::get_ds_values(nds, tImagePositionPatient, pat_pos))
+		if (get_ds_values(nds, tImagePositionPatient, pat_pos))
 		{
 			if (pat_pos.size() != 3) return false;
 		}
@@ -3619,7 +3619,7 @@ bool DicomUtils::read_slices_uihgrid(
 		const mdcm::Tag tAcquisitionTime(0x0008,0x0022);
 		const mdcm::Tag tAcquisitionDateTime(0x0008,0x002a);
 		QString AcquisitionDateTime;
-		if (DicomUtils::get_string_value(nds, tAcquisitionDateTime, AcquisitionDateTime))
+		if (get_string_value(nds, tAcquisitionDateTime, AcquisitionDateTime))
 		{
 			;
 		}
@@ -3627,8 +3627,8 @@ bool DicomUtils::read_slices_uihgrid(
 		{
 			QString AcquisitionDate;
 			QString AcquisitionTime;
-			if (DicomUtils::get_string_value(nds, tAcquisitionDate, AcquisitionDate) &&
-				DicomUtils::get_string_value(nds, tAcquisitionTime, AcquisitionTime))
+			if (get_string_value(nds, tAcquisitionDate, AcquisitionDate) &&
+				get_string_value(nds, tAcquisitionTime, AcquisitionTime))
 			{
 				if (!AcquisitionDate.isEmpty() && !AcquisitionTime.isEmpty())
 				{
