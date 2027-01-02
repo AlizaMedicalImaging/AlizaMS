@@ -440,10 +440,10 @@ RLEEncoder::encode_row_internal(char * dest, long long destlen, const char * sou
     if (count > 1)
     {
       // Test first we are allowed to write two bytes
-      if (pout + 1 + 1 > dest + destlen)
+      if (pout + 2 > dest + destlen)
         return -1;
       *pout = static_cast<char>(-count + 1);
-      assert(*pout <= -1 && *pout >= -127);
+      assert(static_cast<signed char>(*pout) <= -1 && static_cast<signed char>(*pout) >= -127);
       ++pout;
       *pout = *pin;
       ++pout;
@@ -456,8 +456,8 @@ RLEEncoder::encode_row_internal(char * dest, long long destlen, const char * sou
       if (pout + count + 1 > dest + destlen)
         return -1;
       *pout = static_cast<char>(count - 1);
-      assert(*pout != -128 && *pout + 1 == count);
-      assert(*pout >= 0);
+      assert(static_cast<signed char>(*pout) != -128 && static_cast<signed char>(*pout) + 1 == count);
+      assert(static_cast<signed char>(*pout) >= 0);
       ++pout;
       memcpy(pout, pin, count);
       pout += count;

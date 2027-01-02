@@ -23,6 +23,9 @@
 #define MDCMRESCALER_H
 
 #include "mdcmPixelFormat.h"
+#include "mdcmDataSet.h"
+#include <vector>
+#include <string>
 
 namespace mdcm
 {
@@ -78,6 +81,28 @@ private:
   double                  ScalarRangeMin{};
   double                  ScalarRangeMax{};
   bool                    UseTargetPixelType{};
+};
+
+class MDCM_EXPORT RescalerEnhancedUtils
+{
+public:
+  RescalerEnhancedUtils() = delete;
+  // This function only uses per-frame group, shared group must be checked separately.
+  static std::vector<Rescaler>
+  GetPerFrameRescalers(const DataSet &, const PixelFormat &);
+/* TODO
+  static std::vector<Rescaler>
+  GetPerFrameRescalersRWV(const DataSet &,
+                          const PixelFormat &,
+                          // prefer unit, e.g. g/ml{SUVbw},
+                          // 1st unit will taken if empty or not found
+                          const std::string,
+                          // used unit, specially for PET
+                          std::string &);
+*/
+  // It may be a good idea to simply prefer FLOAT64 for PET
+  static PixelFormat::ScalarType
+  ComputePixelType(std::vector<Rescaler> &);
 };
 
 } // end namespace mdcm

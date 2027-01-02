@@ -573,7 +573,11 @@ ImageCodec::DoPlanarConfiguration(std::istream & is, std::ostream & os)
   // US-RGB-8-epicard.dcm
   assert(buf_size % 3 == 0);
   const size_t size = buf_size / 3;
-  char *       copy;
+  const size_t nbytes =
+    static_cast<size_t>(PF.GetPixelSize()) / PF.GetSamplesPerPixel();
+  assert(nbytes > 0);
+  assert(size % nbytes == 0);
+  char * copy;
   try
   {
     copy = new char[buf_size];
@@ -587,11 +591,14 @@ ImageCodec::DoPlanarConfiguration(std::istream & is, std::ostream & os)
   const char * g = dummy_buffer + size;
   const char * b = dummy_buffer + size + size;
   char *       p = copy;
-  for (size_t j = 0; j < size; ++j)
+  for (size_t j = 0; j < size / nbytes; ++j)
   {
-    *(p++) = *(r++);
-    *(p++) = *(g++);
-    *(p++) = *(b++);
+    for (size_t k = 0; k < nbytes; ++k)
+      *(p++) = *(r++);
+    for (size_t k = 0; k < nbytes; ++k)
+      *(p++) = *(g++);
+    for (size_t k = 0; k < nbytes; ++k)
+      *(p++) = *(b++);
   }
   delete[] dummy_buffer;
   os.write(copy, buf_size);
@@ -606,8 +613,8 @@ ImageCodec::DoSimpleCopy(std::istream & is, std::ostream & os)
   std::streampos start = is.tellg();
   assert(0 - start == 0);
   is.seekg(0, std::ios::end);
-  size_t buf_size = is.tellg();
-  char * dummy_buffer;
+  const size_t buf_size = is.tellg();
+  char *       dummy_buffer;
   try
   {
      dummy_buffer = new char[buf_size];
@@ -635,8 +642,8 @@ ImageCodec::DoPaddedCompositePixelCode(std::istream & is, std::ostream & os)
   std::streampos start = is.tellg();
   assert(0 - start == 0);
   is.seekg(0, std::ios::end);
-  size_t buf_size = is.tellg();
-  char * dummy_buffer;
+  const size_t buf_size = is.tellg();
+  char *       dummy_buffer;
   try
   {
      dummy_buffer = new char[buf_size];
@@ -649,41 +656,52 @@ ImageCodec::DoPaddedCompositePixelCode(std::istream & is, std::ostream & os)
   is.read(dummy_buffer, buf_size);
   is.seekg(start, std::ios::beg);
   assert(!(buf_size % 2));
-  bool ret = true;
-  if (GetPixelFormat().GetBitsAllocated() == 16)
+  bool ret{true};
+  const size_t nsamples = GetPixelFormat().GetSamplesPerPixel();
+  if (!(nsamples == 3 || nsamples == 1))
   {
-    for (size_t i = 0; i < buf_size / 2; ++i)
-    {
-#ifdef MDCM_WORDS_BIGENDIAN
-      os.write(dummy_buffer + i, 1);
-      os.write(dummy_buffer + i + buf_size / 2, 1);
-#else
-      os.write(dummy_buffer + i + buf_size / 2, 1);
-      os.write(dummy_buffer + i, 1);
-#endif
-    }
+    delete[] dummy_buffer;
+    return false;
   }
-  else if (GetPixelFormat().GetBitsAllocated() == 32)
+  const size_t plane_size = buf_size / nsamples;
+  for (size_t s = 0; s < nsamples; ++s)
   {
-    assert(!(buf_size % 4));
-    for (size_t i = 0; i < buf_size / 4; ++i)
+    const char * plane = dummy_buffer + s * plane_size;
+    if (GetPixelFormat().GetBitsAllocated() == 16)
     {
+      for (size_t i = 0; i < plane_size / 2; ++i)
+      {
 #ifdef MDCM_WORDS_BIGENDIAN
-      os.write(dummy_buffer + i, 1);
-      os.write(dummy_buffer + i + 1 * buf_size / 4, 1);
-      os.write(dummy_buffer + i + 2 * buf_size / 4, 1);
-      os.write(dummy_buffer + i + 3 * buf_size / 4, 1);
+        os.write(plane + i, 1);
+        os.write(plane + i + plane_size / 2, 1);
 #else
-      os.write(dummy_buffer + i + 3 * buf_size / 4, 1);
-      os.write(dummy_buffer + i + 2 * buf_size / 4, 1);
-      os.write(dummy_buffer + i + 1 * buf_size / 4, 1);
-      os.write(dummy_buffer + i, 1);
+        os.write(plane + i + plane_size / 2, 1);
+        os.write(plane + i, 1);
 #endif
+      }
     }
-  }
-  else
-  {
-    ret = false;
+    else if (GetPixelFormat().GetBitsAllocated() == 32)
+    {
+      assert(!(plane_size % 4));
+      for (size_t i = 0; i < plane_size / 4; ++i)
+      {
+#ifdef MDCM_WORDS_BIGENDIAN
+        os.write(plane + i, 1);
+        os.write(plane + i + 1 * plane_size / 4, 1);
+        os.write(plane + i + 2 * plane_size / 4, 1);
+        os.write(plane + i + 3 * plane_size / 4, 1);
+#else
+        os.write(plane + i + 3 * plane_size / 4, 1);
+        os.write(plane + i + 2 * plane_size / 4, 1);
+        os.write(plane + i + 1 * plane_size / 4, 1);
+        os.write(plane + i, 1 );
+#endif
+      }
+    }
+    else
+    {
+      ret = false;
+    }
   }
   delete[] dummy_buffer;
   return ret;

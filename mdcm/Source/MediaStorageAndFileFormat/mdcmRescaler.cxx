@@ -23,9 +23,78 @@
 #include "mdcmRescaler.h"
 #include "mdcmTrace.h"
 #include "mdcmTypes.h"
+#include "mdcmItem.h"
+#include "mdcmSequenceOfItems.h"
+#include "mdcmDataElement.h"
+#include "mdcmByteValue.h"
 #include <limits>
 #include <cstring>
 #include <cmath>
+#include <algorithm>
+#include <locale>
+#include <sstream>
+
+namespace
+{
+
+// Safe way to convert DS string to 'double'
+bool get_DS_VM1_value(const mdcm::DataSet & ds, const mdcm::Tag t, double & result)
+{
+  const mdcm::DataElement & de = ds.GetDataElement(t);
+  if (de.IsEmpty() || de.IsUndefinedLength())
+  {
+    return false;
+  }
+  const mdcm::ByteValue * bv = de.GetByteValue();
+  if (!bv)
+  {
+    return false;
+  }
+  if (!bv->GetPointer())
+  {
+    return false;
+  }
+  std::string str;
+  try
+  {
+    str = std::string(bv->GetPointer(), bv->GetLength());
+    const auto is_padding = [](unsigned char c)
+    {
+      // '\0' shouldn't be in DS, but may be present in erroneous datasets
+      return c == ' ' || c == '\0';
+    };
+    const auto first = std::find_if_not(str.begin(), str.end(), is_padding);
+    const auto last = std::find_if_not(str.rbegin(), str.rend(), is_padding).base();
+    if (first == str.end())
+    {
+      return false; // all padding
+    }
+    str = std::string(first, last);
+  }
+  catch (const std::exception &)
+  {
+    return false;
+  }
+#if 0 // This check most likely can be skipped.
+  if (str.find('x') != std::string::npos || str.find('X') != std::string::npos)
+  {
+    // Hex is not allowed for DS
+    return false;
+  }
+#endif
+  std::istringstream input(str);
+  input.imbue(std::locale::classic());
+  double value{};
+  input >> std::noskipws >> value;
+  if (input.fail() || !input.eof() || !std::isfinite(value))
+  {
+    return false;
+  }
+  result = value;
+  return true;
+}
+
+}
 
 namespace mdcm
 {
@@ -518,6 +587,87 @@ void
 Rescaler::SetPixelFormat(const PixelFormat & pf)
 {
   PF = pf;
+}
+
+std::vector<Rescaler>
+RescalerEnhancedUtils::GetPerFrameRescalers(const DataSet & ds, const PixelFormat & pf)
+{
+  const DataElement & de = ds.GetDataElement(Tag(0x5200, 0x9230));
+  const SmartPointer<SequenceOfItems> sq = de.GetValueAsSQ();
+  if (!sq)
+  {
+    return {};
+  }
+  const size_t num_items = sq->GetNumberOfItems();
+  if (num_items == 0)
+  {
+    return {};
+  }
+  std::vector<Rescaler> rescalers;
+  for (size_t i = 0; i < num_items; ++i)
+  {
+    const Item &                         item = sq->GetItem(i + 1);
+    const DataSet &                      nds = item.GetNestedDataSet();
+    const DataElement &                  pixel_transf_de = nds.GetDataElement(Tag(0x0028, 0x9145));
+    const SmartPointer<SequenceOfItems>  pixel_transf_sq = pixel_transf_de.GetValueAsSQ();
+    if (!pixel_transf_sq || pixel_transf_sq->GetNumberOfItems() != 1)
+    {
+      return {};
+    }
+    const Item &    pixel_transf_item = pixel_transf_sq->GetItem(1);
+    const DataSet & pixel_transf_ds = pixel_transf_item.GetNestedDataSet();
+    double          intercept{};
+    double          slope{};
+    if (!get_DS_VM1_value(pixel_transf_ds, Tag(0x0028, 0x1052), intercept))
+    {
+      return {};
+    }
+    if (!get_DS_VM1_value(pixel_transf_ds, Tag(0x0028, 0x1053), slope))
+    {
+      return {};
+    }
+    if (slope == 0.0)
+    {
+      mdcmAlwaysWarnMacro("RescalerEnhancedUtils::GetPerFrameRescalers: slope is 0");
+    }
+    Rescaler r;
+    r.SetIntercept(intercept);
+    r.SetSlope(slope);
+    r.SetPixelFormat(pf);
+    rescalers.push_back(r);
+  }
+  return rescalers;
+}
+
+/* TODO
+std::vector<Rescaler>
+RescalerEnhancedUtils::GetPerFrameRescalersRWV(const DataSet & ds,
+                                               const PixelFormat & pf,
+                                               const std::string pref_unit,
+                                               std::string & used_unit)
+{
+  return {};
+}
+*/
+
+PixelFormat::ScalarType
+RescalerEnhancedUtils::ComputePixelType(std::vector<mdcm::Rescaler> & r)
+{
+  if (r.empty())
+  {
+    mdcmAlwaysWarnMacro("RescalerEnhancedUtils::ComputePixelType: empty vector");
+    return PixelFormat::FLOAT64;
+  }
+  const PixelFormat::ScalarType first = r.front().ComputeInterceptSlopePixelType();
+  const bool single_pixel_format =
+    std::all_of(
+      r.begin(),
+      r.end(),
+      [first](Rescaler & rescaler)
+      {
+        return rescaler.ComputeInterceptSlopePixelType() == first;
+      });
+  return single_pixel_format ? first : PixelFormat::FLOAT64;
 }
 
 } // end namespace mdcm
