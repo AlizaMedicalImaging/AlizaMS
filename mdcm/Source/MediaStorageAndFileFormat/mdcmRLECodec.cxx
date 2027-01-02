@@ -64,33 +64,33 @@ rle_encode(char * output, long long outputlength, const char * input, long long 
     assert(length <= inputlength);
     assert(pin <= input + inputlength);
     long long count = count_identical_bytes(pin, length);
-    if (count > 1) /* or 2 ? */
+    if (count > 1) // MM: or 2?
     {
-      // repeat case
-      // test first we are allowed to write two bytes
-      if (pout + 1 + 1 > output + outputlength)
+      // MM: repeat case
+      // MM: test first we are allowed to write two bytes
+      if (pout + 2 > output + outputlength)
       {
         return -1;
       }
       *pout = static_cast<char>(-count + 1);
-      assert(1 - *pout == count);
-      assert(*pout <= -1 && *pout >= -127);
+      assert(1 - static_cast<signed char>(*pout) == count);
+      assert(static_cast<signed char>(*pout) <= -1 && static_cast<signed char>(*pout) >= -127);
       ++pout;
       *pout = *pin;
       ++pout;
     }
     else
     {
-      // non repeat case
+      // MM: non repeat case
       count = mdcm::RLEEncoder::count_nonrepetitive_bytes(pin, length);
-      // first test we are allowed to write 1 + count bytes in the output buffer
+      // MM: first test we are allowed to write 1 + count bytes in the output buffer
       if (pout + count + 1 > output + outputlength)
       {
         return -1;
       }
       *pout = static_cast<char>(count - 1);
-      assert(*pout != -128 && *pout + 1 == count);
-      assert(*pout >= 0);
+      assert(static_cast<signed char>(*pout) != -128 && static_cast<signed char>(*pout) + 1 == count);
+      assert(static_cast<signed char>(*pout) >= 0);
       ++pout;
       memcpy(pout, pin, count);
       pout += count;
@@ -660,7 +660,7 @@ RLECodec::Code(const DataElement & in, DataElement & out)
         return false;
     }
     std::stringstream os;
-    os.write(reinterpret_cast<char *>(&header), sizeof(header));
+    header.Write(os);
     const std::string str = os.str() + datastr;
     assert(!str.empty());
     Fragment frag;

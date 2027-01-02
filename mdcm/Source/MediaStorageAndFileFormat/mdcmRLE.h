@@ -96,6 +96,15 @@ public:
     return true;
   }
 
+  void Write(std::ostream &os) const
+  {
+    uint32_t buffer[16];
+    buffer[0] = num_segments;
+    memcpy(&buffer[1], offset, sizeof(uint32_t) * 15);
+    SwapperNoOp::SwapArray(buffer, 16); // little endian
+    os.write(reinterpret_cast<const char *>(buffer), sizeof(buffer));
+  }
+
 #if 0
   void Print(std::ostream & os) 
   {
